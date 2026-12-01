@@ -11,6 +11,9 @@ class CodeSet:
     effective_from: date
     effective_to: date
 
+    def is_valid_on(self, dos:date) -> bool:
+        return self.effective_from <= dos and self.effective_to >= dos
+
 
 @dataclass
 class Code(CodeSet):
