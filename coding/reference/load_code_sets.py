@@ -100,6 +100,9 @@ class Code(CodeSet):
     description: str
     billable: bool
 
+    def is_billable(self) -> bool:
+        return self.billable
+
 
 def parse_code_set(fpath: Path, codeset: CodeSet):
     """
