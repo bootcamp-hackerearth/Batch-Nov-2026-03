@@ -1,7 +1,10 @@
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Optional
+
+DIR_PATTERN = re.compile(r"^fy(202[567])_(apr|oct)$")
 
 
 @dataclass
@@ -104,31 +107,56 @@ class Code(CodeSet):
         return self.billable
 
 
-def parse_code_set(fpath: Path, codeset: CodeSet):
-    """
-    Parses ICD-10 order files
+def _date_bounds(year: int, period: str) -> tuple[date, date]:
+    if period == "oct":
+        return date(year - 1, 10, 1), date(year, 3, 31)
+    return date(year, 4, 1), date(year, 9, 30)
 
-    Args:
-        fpath (Path): Path to the ICD-10 order file to be parsed
 
-    Returns:
-        CodeSet: A Codeset object with parsed codes added to it
-    """
-    with open(fpath) as f:
-        for line in f:
-            cleaned = line.rstrip("\r\n")
-            if not cleaned:
+def load_code_sets(base_dir: Path = Path("data")) -> dict[str, CodeSet]:
+    loaded: dict[str, CodeSet] = {}
+    system_map = {
+        "icd10cm": "ICD-10-CM",
+        "icd10pcs": "ICD-10-PCS",
+    }
+
+    for folder_key, system_name in system_map.items():
+        sys_dir = base_dir / folder_key
+        if not sys_dir.exists():
+            continue
+
+        for fy_dir in sorted(sys_dir.iterdir()):
+            if not fy_dir.is_dir():
+                continue
+            match = DIR_PATTERN.match(fy_dir.name)
+            if not match:
                 continue
 
-            # Order files are formatted in such a way that each data
-            # has strict character limits
-            raw_code = cleaned[6:13].strip()
-            billable = bool(int(cleaned[14:15].strip()))
-            short_desc = cleaned[16:76].strip()
-            long_desc = cleaned[77:].strip()
+            fy_year = int(match.group(1))
+            period = match.group(2)
+            txt_files = sorted(fy_dir.glob("*.txt"))
+            if not txt_files:
+                continue
 
-            description = long_desc or short_desc
+            eff_from, eff_to = _date_bounds(fy_year, period)
+            version = f"FY{fy_year}-{period.upper()}"
+            code_set_id = f"{folder_key}_{fy_dir.name}"
 
-            codeset.create_code(raw_code, description, billable)
+            cs = CodeSet(
+                code_set_id=code_set_id,
+                system=system_name,
+                version=version,
+                effective_from=eff_from,
+                effective_to=eff_to,
+            )
 
-    return codeset
+            for txt_file in txt_files:
+                cs.parse_txt(txt_file)
+
+            loaded[code_set_id] = cs
+    return loaded
+
+
+
+
+
