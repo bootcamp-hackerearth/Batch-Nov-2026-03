@@ -68,6 +68,31 @@ class CodeSet:
                 self.add_code(raw_code, desc, bill)
         return self._codes
 
+    def get_code(self, code: str) -> Optional["Code"]:
+        """
+        Retrives code object for the given medical code
+
+        Args:
+            code (str): The medical code to find
+
+        Returns:
+            Code: The code object corresponding to the required medical code
+        """
+        return self._codes.get(code.strip().replace(".", "").upper())
+
+    def display_codes(self, limit: int = 10) -> None:
+        """
+        Display codes corresponding to the codeset, up to a given limit
+
+        Args:
+            limit (int): Limits the number of code instances displayed
+
+        Returns:
+            None
+        """
+        for item in list(self._codes.values())[:limit]:
+            print(f"{item.code}\t{item.billable}\t{item.description}")
+
 
 @dataclass(kw_only=True)
 class Code(CodeSet):
