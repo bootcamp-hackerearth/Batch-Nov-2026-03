@@ -36,20 +36,20 @@ def validate_finalisation(
     6. Ensure exactly ONE principal diagnosis (ICD-10-CM) exists and has seq == 1
     7. If encounter.patient_type == "inpatient", check every diagnosis has poa in VALID_POA
     """
-    pass
-
+    pass   
+ 
 
 def finalise_encounter(
-    encounter,
-    suggestions: List,
-    queries: List,
-    final_codes: List[FinalCode],
-    code_validator: Optional[Callable[[str, str], bool]] = None,
-):
-    """
-    TODO:
-    1. Call validate_finalisation(...)
-    2. Update encounter.status = "final"
-    3. Return encounter
-    """
-    pass
+        encounter,
+        suggestions: List,
+        queries: List,
+        final_codes: List[FinalCode],
+        code_validator: Optional[Callable[[str, str], bool]] = None,
+    ):
+        """
+        TODO:
+        1. Call validate_finalisation(...)
+        2. Update encounter.status = "final"
+        3. Return encounter
+        """
+        pass
