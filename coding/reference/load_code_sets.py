@@ -157,6 +157,32 @@ def load_code_sets(base_dir: Path = Path("data")) -> dict[str, CodeSet]:
     return loaded
 
 
+def main() -> None:
+    code_sets = load_code_sets(Path("data"))
+    if not code_sets:
+        print("No code sets loaded.")
+        return
+
+    cs = code_sets.get("icd10cm_fy2026_oct") or next(iter(code_sets.values()))
+    print(
+        f"CodeSet: {cs.code_set_id} ({cs.system}, {cs.version}, {cs.effective_from} to {cs.effective_to})"
+    )
+
+    valid_dos = cs.effective_from
+    invalid_dos = date(cs.effective_from.year - 1, 1, 1)
+    print(f"DOS {valid_dos} valid: {cs.is_valid_on(valid_dos)}")
+    print(f"DOS {invalid_dos} valid: {cs.is_valid_on(invalid_dos)}")
+
+    code_obj = cs.get_code("E11.9") or (
+        next(iter(cs._codes.values())) if cs._codes else None
+    )
+    if code_obj is None:
+        print("No codes available in this CodeSet.")
+        return
+
+    print(f"Code: {code_obj.code} | {code_obj.description}")
+    print(f"Billable: {code_obj.billable}")
 
 
-
+if __name__ == "__main__":
+    main()
