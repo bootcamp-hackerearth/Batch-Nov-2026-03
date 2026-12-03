@@ -1,12 +1,34 @@
 import re
-import pysbd
+
+try:
+    import pysbd
+
+    segmenter = pysbd.Segmenter(
+        language="en",
+        clean=False
+    )
+except ImportError:  #  when pysbd is not installed
+    pysbd = None
+
+    class _FallbackSegmenter:
+        """Regex sentence segmenter used when pysbd is unavailable."""
+
+        _SPLIT_PATTERN = re.compile(r"(?<=[.!?])\s+")
+
+        def segment(self, text: str) -> list[str]:
+            if not text or not text.strip():
+                return []
+            return [part for part in self._SPLIT_PATTERN.split(text) if part]
+
+    segmenter = _FallbackSegmenter()
 
 
-segmenter = pysbd.Segmenter(
-    language="en",
-    clean=False
-)
-
+# Abbreviations that precede a capitalized word within the same sentence
+TITLE_ABBREVIATIONS = {
+    "dr.", "mr.", "mrs.", "ms.", "prof.", "jr.", "sr.",
+    "no.", "fig.", "ref.", "dept.", "hosp.",
+    "pt.", "hx.", "dx.", "tx.", "rx.", "sx.",
+}
 
 ABBREVIATIONS = [
     # Titles and general
@@ -43,18 +65,31 @@ def protect_abbreviations(text: str):
                 protected[placeholder] = original
                 return placeholder
 
-    # Protect known abbreviations
+    # Protect known abbreviations with a leading word boundary so suffixes of
+    # ordinary words (e.g. "chest.", "symptoms.", "right.") are not matched.
     for abbreviation in sorted(ABBREVIATIONS, key=len, reverse=True):
-
+        is_title = abbreviation.lower() in TITLE_ABBREVIATIONS
         pattern = re.compile(
-            re.escape(abbreviation),
+            r"(?<!\w)" + re.escape(abbreviation),
             re.IGNORECASE
         )
 
-        text = pattern.sub(
-            lambda match: create_placeholder(match.group()),
-            text
-        )
+        def replace_abbr(match, _is_title=is_title):
+            matched_text = match.group()
+            after = text[match.end():]
+
+            # If a non-title abbreviation is immediately followed by a new
+            # capitalized sentence, keep the final period exposed so the
+            # segmenter can split while still protecting any internal dots.
+            if not _is_title and re.match(r"\s+[A-Z][a-z]", after):
+                stem = matched_text[:-1]
+                if "." in stem:
+                    return create_placeholder(stem) + "."
+                return matched_text
+
+            return create_placeholder(matched_text)
+
+        text = pattern.sub(replace_abbr, text)
 
     # Protect initials before names, e.g. A.Patel or J. Smith
     def protect_initial(match):
@@ -67,12 +102,12 @@ def protect_abbreviations(text: str):
         text
     )
 
-    # Protect units when followed by a lowercase continuation
+    # Protect units when followed by a lowercase continuation (with or without space)
     def protect_unit(match):
         return create_placeholder(match.group())
 
     text = re.sub(
-        r'\b(?:mL|mg|mcg|kg|hr|min|wk|mo)\.(?=[a-z])',
+        r'\b(?:mL|mg|mcg|kg|hr|min|wk)\.(?=\s*[a-z])',
         protect_unit,
         text,
         flags=re.IGNORECASE
@@ -98,13 +133,11 @@ def restore_abbreviations(text: str, protected: dict):
     return text
 
 
-def split_sentences(text: str) -> list[str]:
-    """Split clinical notes into sentences."""
+def _split_line(line: str) -> list[str]:
+    """Segment a single non-empty line into sentences."""
 
-    if not text or not text.strip():
-        return []
-
-    text = text.strip()
+    # Protect abbreviations and initials before normalizing missing spaces
+    text, protected = protect_abbreviations(line)
 
     # Handle missing spaces before uppercase beginnings
     text = re.sub(
@@ -112,9 +145,6 @@ def split_sentences(text: str) -> list[str]:
         '. ',
         text
     )
-
-    # Protect abbreviations and initials
-    text, protected = protect_abbreviations(text)
 
     # Handle missing spaces before lowercase beginnings
     text = re.sub(
@@ -132,3 +162,19 @@ def split_sentences(text: str) -> list[str]:
         for sentence in sentences
         if sentence.strip()
     ]
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split clinical notes into sentences."""
+
+    if not isinstance(text, str) or not text.strip():
+        return []
+
+    result: list[str] = []
+    for raw_line in re.split(r"\r?\n+", text.strip()):
+        line = raw_line.strip()
+        if not line:
+            continue
+        result.extend(_split_line(line))
+
+    return result
