@@ -259,3 +259,93 @@ def test_audit_from_drg_result(
         audit.initial_weight,
         audit.final_weight
     ) == expected
+
+    
+def test_reference_drg_weight_lookup():
+    from datetime import date
+    from coding.reference.drg_loader import load_drg
+    from coding.audit.sample import build_drg_weight_lookup
+
+    lookup = build_drg_weight_lookup(load_drg())
+
+    assert lookup("399", date(2025, 5, 15)) == 1.1447
+    assert lookup("322", date(2025, 5, 15)) == 1.763
+
+
+def test_reference_drg_weight_lookup_invalid_date():
+    from datetime import date
+    from coding.reference.drg_loader import load_drg
+    from coding.audit.sample import build_drg_weight_lookup
+
+    lookup = build_drg_weight_lookup(load_drg())
+
+    assert lookup("322", date(2025, 10, 15)) is None
+
+
+def test_reference_drg_weight_lookup_invalid_code():
+    from datetime import date
+    from coding.reference.drg_loader import load_drg
+    from coding.audit.sample import build_drg_weight_lookup
+
+    lookup = build_drg_weight_lookup(load_drg())
+
+    assert lookup("INVALID", date(2025, 5, 15)) is None
+
+
+@pytest.mark.parametrize(
+    "initial_drg, diagnosis, procedure, final_drg, expected",
+    [
+        ("399", "I2102", "027034Z", "322", True),
+        ("322", "I2102", "027034Z", "322", False),
+        ("322", "K3530", "0DTJ4ZZ", "399", False),
+    ],
+)
+def test_group_and_check_audit(
+    initial_drg, diagnosis, procedure, final_drg, expected
+):
+    from types import SimpleNamespace
+    from coding.audit.sample import (
+        group_and_check_audit,
+        build_drg_weight_lookup
+    )
+    from coding.reference.drg_loader import load_drg
+
+    codes = [
+        SimpleNamespace(
+            encounter_id="ENC001",
+            code=diagnosis,
+            code_type="ICD-10-CM",
+            seq=1
+        ),
+        SimpleNamespace(
+            encounter_id="ENC001",
+            code=procedure,
+            code_type="ICD-10-PCS",
+            seq=2
+        )
+    ]
+
+    result = group_and_check_audit(
+        enc_id="ENC001",
+        status="final",
+        patient_type="inpatient",
+        discharge_date=date(2025, 5, 15),
+        finalised_date=date(2025, 5, 16),
+        final_codes=codes,
+        initial_drg_code=initial_drg,
+        weight_lookup=build_drg_weight_lookup(load_drg())
+    )
+
+    weights = {
+        "399": 1.1447,
+        "322": 1.763
+    }
+
+    assert result["enc_id"] == "ENC001"
+    assert result["initial_drg_code"] == initial_drg
+    assert result["final_drg_code"] == final_drg
+    assert result["drg_version"] == "FY2025-APR"
+    assert result["initial_weight"] == weights[initial_drg]
+    assert result["final_weight"] == weights[final_drg]
+    assert result["finalised_date"] == "2025-05-16"
+    assert result["eligible_for_audit"] is expected

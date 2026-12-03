@@ -172,3 +172,76 @@ def create_audit_from_drg_result(
         finalised_date=finalised_date,
         weight_lookup=weight_lookup
     )
+
+
+def build_drg_weight_lookup(drg_sets):
+    """Create a weight lookup function using loaded DRG reference data."""
+
+    from coding.reference.drg_loader import DRGSet
+
+    def weight_lookup(
+        drg_code: str,
+        discharge_date: date
+    ) -> float | None:
+
+        code_obj = DRGSet.lookup_by_dos(
+            drg_sets,
+            drg_code,
+            discharge_date
+        )
+
+        if code_obj is None or code_obj.Weight is None:
+            logger.warning("DRG reference weight unavailable.")
+            return None
+
+        logger.debug("DRG reference weight retrieved successfully.")
+
+        return code_obj.Weight
+
+    return weight_lookup
+
+
+def group_and_check_audit(
+    enc_id: str,
+    status: str,
+    patient_type: str,
+    discharge_date: date,
+    finalised_date: date,
+    final_codes: list,
+    initial_drg_code: str,
+    weight_lookup: Callable[[str, date], float | None]
+) -> dict:
+    """Group finalised codes and evaluate audit eligibility."""
+
+    from coding.grouping.drg import group_final_codes
+
+    final_drg = group_final_codes(
+        enc_id=enc_id,
+        status=status,
+        discharge_date=discharge_date,
+        patient_type=patient_type,
+        final_codes=final_codes
+    )
+
+    audit = create_audit_from_drg_result(
+        initial_drg_code=initial_drg_code,
+        final_drg_result=final_drg,
+        discharge_date=discharge_date,
+        finalised_date=finalised_date,
+        weight_lookup=weight_lookup
+    )
+
+    return {
+        "enc_id": enc_id,
+        "initial_drg_code": initial_drg_code,
+        "final_drg_code": final_drg.drg_code,
+        "drg_version": final_drg.drg_version,
+        "grouped_at": final_drg.grouped_at.isoformat(),
+        "finalised_date": finalised_date.isoformat(),
+        "initial_weight": audit.initial_weight,
+        "final_weight": audit.final_weight,
+        "eligible_for_audit": is_eligible_for_audit(
+            audit.initial_weight,
+            audit.final_weight
+        )
+    }
