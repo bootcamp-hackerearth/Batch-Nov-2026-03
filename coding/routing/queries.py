@@ -1,3 +1,5 @@
+from config import QUERY_DUE_HOURS
+from coding.routing.exceptions import (InvalidQueryOptionsError,InvalidResponseError,QueryStatusError)
 from datetime import datetime, timedelta
 from uuid import uuid4
 
@@ -5,7 +7,7 @@ from uuid import uuid4
 class Query:
     def __init__(self, enc_id, question, options):
         if len(options) < 2:
-            raise ValueError("At least two options are required")
+            raise InvalidQueryOptionsError("At least two options are required")
 
         self.query_id = str(uuid4())
         self.enc_id = enc_id
@@ -14,14 +16,14 @@ class Query:
         self.response = None
         self.status = "open"
         self.created_at = datetime.now()
-        self.due_at = self.created_at + timedelta(hours=48)
+        self.due_at = self.created_at + timedelta(hours=QUERY_DUE_HOURS)
 
     def answer(self, response):
         if self.status != "open":
-            raise ValueError("Query is not open")
+            raise QueryStatusError("Query is not open")
 
         if response not in self.options:
-            raise ValueError("Invalid response")
+            raise InvalidResponseError("Invalid response")
 
         self.response = response
         self.status = "answered"
@@ -36,6 +38,6 @@ class Query:
 
     def close(self):
         if self.status not in ["answered", "escalated"]:
-            raise ValueError("Query cannot be closed")
+            raise QueryStatusError("Query cannot be closed")
 
         self.status = "closed"
