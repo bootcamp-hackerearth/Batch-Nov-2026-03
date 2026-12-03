@@ -1,13 +1,14 @@
 
 """Clinical evidence processing and suggestion generation."""
 
+import math
 import re
 import uuid
 from typing import Any, Sequence
 
 
 # --------------------------------------------------
-# 1. Assertion types and weights
+# 1. Weights
 # --------------------------------------------------
 
 ASSERTION_WEIGHTS = {
@@ -17,11 +18,6 @@ ASSERTION_WEIGHTS = {
     "family_history": 0.35,
     "negated": 0.0,
 }
-
-
-# --------------------------------------------------
-# 2. Clinical section weights
-# --------------------------------------------------
 
 SECTION_WEIGHTS = {
     "assessment": 1.0,
@@ -40,7 +36,7 @@ SECTION_WEIGHTS = {
 
 
 # --------------------------------------------------
-# 3. Clinical section patterns
+# 2. Patterns
 # --------------------------------------------------
 
 SECTION_PATTERNS = {
@@ -57,16 +53,22 @@ SECTION_PATTERNS = {
     "family_history": r"^\s*(?:family history|fhx|fh)\b",
 }
 
-
-# --------------------------------------------------
-# 4. Assertion patterns
-# --------------------------------------------------
+# Checked before negation so "could not rule out" / "not ruled out" stay uncertain
+DOUBLE_NEGATIVE_UNCERTAIN_PATTERN = re.compile(
+    r"\b(?:(?:can\s*not|could\s+not|unable\s+to)\s+rule\s+out|not\s+ruled\s+out)\b",
+    re.IGNORECASE,
+)
 
 NEGATION_PATTERN = re.compile(
     r"\b(?:no|not|never|denies|denied|without|"
     r"negative\s+for|absence\s+of|ruled\s+out|"
     r"free\s+of|does\s+not\s+have|has\s+no|"
     r"absent|excluded)\b",
+    re.IGNORECASE,
+)
+
+POST_NEGATION_PATTERN = re.compile(
+    r"\b(?:ruled\s+out|excluded|absent|negative|not\s+(?:present|seen|found|confirmed))\b",
     re.IGNORECASE,
 )
 
@@ -91,126 +93,139 @@ FAMILY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+_TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
+_HARD_BOUNDARY = re.compile(r"[;\n]|\b(?:but|however|although|whereas)\b", re.IGNORECASE)
+_SUFFIX_BOUNDARY = re.compile(
+    r"[;,.\n]|\b(?:but|however|although|whereas|and|or|with|without|denies|denied|no)\b",
+    re.IGNORECASE,
+)
+_AFFIRMATION_CUE = re.compile(
+    r"\b(?:has|have|had|presents?\s+with|reports?|diagnosed\s+with|positive\s+for|now\s+has)\b",
+    re.IGNORECASE,
+)
+
+
+def _term_pattern(term: str) -> re.Pattern[str]:
+    """Build a punctuation- and whitespace-tolerant regex matching rules.py."""
+    tokens = _TOKEN_PATTERN.findall(term.lower())
+    if tokens:
+        body = r"[\s,\-/]+".join(re.escape(t) for t in tokens)
+        return re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
+    escaped = re.escape(re.sub(r"\s+", " ", term.strip())).replace(r"\ ", r"\s+")
+    return re.compile(rf"(?<!\w){escaped}(?!\w)", re.IGNORECASE)
+
 
 # --------------------------------------------------
-# 5. Section detection
+# 3. Section detection
 # --------------------------------------------------
 
-def detect_section(
-    sentence: str,
-    current_section: str = "general"
-) -> str:
+def detect_section(sentence: str, current_section: str = "general") -> str:
     """Identify the clinical section of a sentence."""
-
     for section, pattern in SECTION_PATTERNS.items():
         if re.search(pattern, sentence, re.IGNORECASE):
             return section
-
     return current_section
 
 
-def analyze_sentences(
-    sentences: Sequence[str]
-) -> dict[int, str]:
-    """Identify the section for each numbered sentence."""
+def analyze_sentences(sentences: Sequence[str]) -> dict[int, str]:
+    """Identify the section for each numbered sentence.
 
+    Explicit headers (e.g. 'Assessment:', 'PMH:') persist across later sentences;
+    prose sentences starting with a keyword only apply to that single sentence.
+    """
     sections = {}
     current_section = "general"
 
     for number, sentence in enumerate(sentences, start=1):
-        current_section = detect_section(
-            sentence,
-            current_section
-        )
+        matched_header = None
+        for section, pattern in SECTION_PATTERNS.items():
+            if re.search(pattern + r"\s*(?:[:\-]|$)", sentence, re.IGNORECASE):
+                matched_header = section
+                break
 
-        sections[number] = current_section
+        if matched_header:
+            current_section = matched_header
+            sections[number] = current_section
+        else:
+            sections[number] = detect_section(sentence, current_section)
 
     return sections
 
 
 # --------------------------------------------------
-# 6. Find matched medical terms
+# 4. Term & assertion detection
 # --------------------------------------------------
 
-def find_matched_terms(
-    sentence: str,
-    terms: Sequence[str]
-) -> list[str]:
+def find_matched_terms(sentence: str, terms: Sequence[str]) -> list[str]:
     """Find medical terms present in the supporting sentence."""
-
     matched_terms = []
-
     for term in terms:
-        if not isinstance(term, str) or not term.strip():
-            continue
-
-        pattern = re.compile(
-            r"(?<!\w)" +
-            re.escape(term.strip()).replace(r"\ ", r"\s+") +
-            r"(?!\w)",
-            re.IGNORECASE
-        )
-
-        if pattern.search(sentence):
+        if isinstance(term, str) and term.strip() and _term_pattern(term).search(sentence):
             matched_terms.append(term)
-
     return matched_terms
 
 
-# --------------------------------------------------
-# 7. Assertion detection
-# --------------------------------------------------
+def _narrow_prefix(raw_prefix: str) -> str:
+    """Keep only the active clause before the term while preserving negated lists."""
+    splits = list(_HARD_BOUNDARY.finditer(raw_prefix))
+    prefix = raw_prefix[splits[-1].end():] if splits else raw_prefix
+
+    if "," not in prefix:
+        return prefix
+
+    # Walk comma parts right-to-left to the nearest governing cue
+    parts = prefix.split(",")
+    for i in range(len(parts) - 1, -1, -1):
+        part = parts[i]
+        if (
+            _AFFIRMATION_CUE.search(part)
+            or NEGATION_PATTERN.search(part)
+            or UNCERTAIN_PATTERN.search(part)
+            or HISTORICAL_PATTERN.search(part)
+            or FAMILY_PATTERN.search(part)
+        ):
+            return ",".join(parts[i:])
+
+    return parts[-1]
+
 
 def detect_assertion(
     sentence: str,
     term: str | None = None,
-    section: str = "general"
+    section: str = "general",
 ) -> str:
-    """Identify whether a medical condition is affirmed,
-    negated, uncertain, historical or related to family history.
-    """
+    """Classify a mention as affirmed, negated, uncertain, historical, or family_history."""
+    matches = (
+        list(_term_pattern(term).finditer(sentence))
+        if isinstance(term, str) and term.strip()
+        else []
+    )
 
-    # Find the position of the medical term
-    match = None
-
-    if term:
-        pattern = re.compile(
-            r"(?<!\w)" +
-            re.escape(term.strip()).replace(r"\ ", r"\s+") +
-            r"(?!\w)",
-            re.IGNORECASE
-        )
-
-        match = pattern.search(sentence)
-
-    if match:
-        # Only consider the clause containing the medical term.
-        prefix = sentence[:match.start()]
+    if matches:
+        # Use the last mention when a term appears multiple times in the sentence
+        match = matches[-1]
+        prefix = _narrow_prefix(sentence[:match.start()])
         suffix = sentence[match.end():]
-
-        # Ignore earlier clauses separated by contrast words.
-        boundary = list(
-            re.finditer(
-                r"[;,\n]|\b(?:but|however|although|whereas)\b",
-                prefix,
-                re.IGNORECASE
-            )
-        )
-
-        if boundary:
-            prefix = prefix[boundary[-1].end():]
-
+        end_match = _SUFFIX_BOUNDARY.search(suffix)
+        if end_match:
+            suffix = suffix[:end_match.start()]
     else:
         prefix = sentence
         suffix = ""
 
-    if NEGATION_PATTERN.search(prefix) or NEGATION_PATTERN.search(suffix):
+    if (
+        DOUBLE_NEGATIVE_UNCERTAIN_PATTERN.search(prefix)
+        or DOUBLE_NEGATIVE_UNCERTAIN_PATTERN.search(suffix)
+    ):
+        return "uncertain"
+
+    if NEGATION_PATTERN.search(prefix) or POST_NEGATION_PATTERN.search(suffix):
         return "negated"
 
     if FAMILY_PATTERN.search(prefix):
         return "family_history"
 
-    if UNCERTAIN_PATTERN.search(prefix) or UNCERTAIN_PATTERN.search(suffix):
+    if UNCERTAIN_PATTERN.search(prefix):
         return "uncertain"
 
     if HISTORICAL_PATTERN.search(prefix):
@@ -229,37 +244,23 @@ def detect_assertion(
 
 
 # --------------------------------------------------
-# 8. Calculate evidence strength
+# 5. Evidence strength & suggestion generation
 # --------------------------------------------------
 
 def calculate_evidence_strength(
     assertion: str,
     section: str,
     matched_terms: Sequence[str],
-    total_terms: int
+    total_terms: int,
 ) -> float:
     """Calculate evidence strength between 0 and 1."""
-
     assertion_weight = ASSERTION_WEIGHTS.get(assertion, 0.0)
     section_weight = SECTION_WEIGHTS.get(section, 0.85)
+    term_score = min(len(matched_terms) / total_terms, 1.0) if total_terms > 0 else 0.0
 
-    if total_terms > 0:
-        term_score = len(matched_terms) / total_terms
-    else:
-        term_score = 0.0
-
-    score = (
-        assertion_weight
-        * section_weight
-        * (0.7 + 0.3 * term_score)
-    )
-
+    score = assertion_weight * section_weight * (0.7 + 0.3 * term_score)
     return round(max(0.0, min(score, 1.0)), 3)
 
-
-# --------------------------------------------------
-# 9. Evidence processor
-# --------------------------------------------------
 
 class EvidenceProcessor:
     """Process evidence and generate final medical suggestions."""
@@ -269,18 +270,19 @@ class EvidenceProcessor:
         candidates: list[dict[str, Any]],
         enc_id: str,
         evidence_note_id: str,
-        sentences: Sequence[str] | None = None
+        sentences: Sequence[str] | None = None,
+        include_non_billable: bool = False,
     ) -> list[dict[str, Any]]:
         """Select the best evidence and generate suggestions."""
-
-        sections = {}
-
-        if sentences is not None:
-            sections = analyze_sentences(sentences)
-
+        sections = analyze_sentences(sentences) if sentences is not None else {}
         best_candidates = {}
 
         for candidate in candidates:
+            if not isinstance(candidate, dict):
+                continue
+
+            if not include_non_billable and candidate.get("billable") is False:
+                continue
 
             code = candidate.get("code")
             code_set_id = candidate.get("code_set_id")
@@ -288,16 +290,12 @@ class EvidenceProcessor:
             evidence = candidate.get("evidence", "")
             sentence_number = candidate.get("sentence_number")
 
-            # Validate required candidate information
             if not code or not code_set_id:
                 continue
-
             if system not in ("ICD-10-CM", "ICD-10-PCS"):
                 continue
-
             if not isinstance(evidence, str) or not evidence.strip():
                 continue
-
             if (
                 not isinstance(sentence_number, int)
                 or isinstance(sentence_number, bool)
@@ -305,83 +303,51 @@ class EvidenceProcessor:
             ):
                 continue
 
-            # Get clinical section
-            section = sections.get(
-                sentence_number,
-                detect_section(evidence)
-            )
-
+            section = sections.get(sentence_number, detect_section(evidence))
             terms = candidate.get("matched_terms", [])
-
             if not isinstance(terms, (list, tuple)):
                 terms = []
 
-            # Find supporting medical terms
-            matched_terms = find_matched_terms(
-                evidence,
-                terms
-            )
-
-            # Detect assertion
+            matched_terms = find_matched_terms(evidence, terms)
             assertion = detect_assertion(
                 evidence,
                 term=matched_terms[0] if matched_terms else None,
-                section=section
+                section=section,
             )
-
-            # Do not generate suggestions from negated evidence
             if assertion == "negated":
                 continue
 
-            # Calculate evidence strength
             evidence_score = calculate_evidence_strength(
                 assertion=assertion,
                 section=section,
                 matched_terms=matched_terms,
-                total_terms=len(terms)
+                total_terms=len(terms),
             )
 
-            # Retrieve classifier score
             rule_score = candidate.get("rule_match_score", 0.0)
-
-            if not isinstance(rule_score, (int, float)):
+            if (
+                isinstance(rule_score, bool)
+                or not isinstance(rule_score, (int, float))
+                or not math.isfinite(rule_score)
+            ):
                 rule_score = 0.0
-
             rule_score = max(0.0, min(float(rule_score), 1.0))
 
-            # Select the strongest evidence for each code
+            confidence = round(rule_score * evidence_score, 3)
             key = (code_set_id, code)
+            score = (confidence, evidence_score, rule_score)
 
-            score = (evidence_score, rule_score)
-
-            if (
-                key not in best_candidates
-                or score > best_candidates[key]["score"]
-            ):
+            if key not in best_candidates or score > best_candidates[key]["score"]:
                 best_candidates[key] = {
                     "candidate": candidate,
-                    "assertion": assertion,
-                    "evidence_score": evidence_score,
-                    "rule_score": rule_score,
+                    "confidence": confidence,
                     "score": score,
                 }
 
-        # Create final suggestion records
         suggestions = []
-
         for selected in best_candidates.values():
-
             candidate = selected["candidate"]
-
-            if candidate["system"] == "ICD-10-CM":
-                suggestion_type = "dx"
-            else:
-                suggestion_type = "px"
-
-            confidence = (
-                selected["rule_score"]
-                * selected["evidence_score"]
-            )
+            suggestion_type = "dx" if candidate["system"] == "ICD-10-CM" else "px"
 
             suggestions.append({
                 "sugg_id": str(uuid.uuid4()),
@@ -389,11 +355,14 @@ class EvidenceProcessor:
                 "code": candidate["code"],
                 "code_set_id": candidate["code_set_id"],
                 "type": suggestion_type,
-                "confidence": round(confidence, 3),
+                "confidence": selected["confidence"],
                 "evidence_note_id": evidence_note_id,
                 "evidence_sentence_no": candidate["sentence_number"],
                 "evidence_text": candidate["evidence"],
                 "status": "pending",
             })
 
+        suggestions.sort(
+            key=lambda item: (-item["confidence"], item["evidence_sentence_no"], str(item["code"]))
+        )
         return suggestions
