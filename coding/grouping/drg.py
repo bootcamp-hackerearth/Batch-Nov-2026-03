@@ -194,3 +194,35 @@ def group_final_codes(
         diagnosis_code=diagnosis_code,
         procedure_code=procedure_code
     )
+
+def calculate_initial_drg(
+    discharge_date: date,
+    patient_type: str,
+    diagnosis_code: str,
+    procedure_code: str
+) -> str:
+    """Calculate a provisional DRG using selected suggested codes."""
+
+    logger.info("Starting initial DRG calculation.")
+
+    validate_patient_type(patient_type)
+
+    if not diagnosis_code or not procedure_code:
+        raise DRGGroupingError(
+            "Initial diagnosis and procedure codes are required."
+        )
+
+    try:
+        drg_code = lookup_drg(
+            diagnosis_code,
+            procedure_code,
+            discharge_date
+        )
+
+    except ValueError as exc:
+        logger.warning("Initial DRG calculation failed.")
+        raise DRGGroupingError(str(exc)) from exc
+
+    logger.info("Initial DRG calculation completed successfully.")
+
+    return drg_code
