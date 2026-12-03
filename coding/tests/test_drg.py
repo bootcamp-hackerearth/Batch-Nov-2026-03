@@ -186,3 +186,56 @@ def test_grouping_blank_drg_code():
             patient_type="inpatient",
             grouper=lambda enc_id, discharge_date: "   "
         )
+
+from coding.grouping.drg import calculate_initial_drg
+
+
+def test_initial_drg_valid_encounter():
+    result = calculate_initial_drg(
+        date(2025, 5, 15),
+        "inpatient",
+        "I2102",
+        "027034Z"
+    )
+
+    assert result == "322"
+
+
+def test_initial_drg_outpatient():
+    with pytest.raises(DRGGroupingError, match="only to inpatient"):
+        calculate_initial_drg(
+            date(2025, 5, 15),
+            "outpatient",
+            "I2102",
+            "027034Z"
+        )
+
+
+def test_initial_drg_unsupported_date():
+    with pytest.raises(DRGGroupingError, match="unavailable"):
+        calculate_initial_drg(
+            date(2025, 10, 15),
+            "inpatient",
+            "I2102",
+            "027034Z"
+        )
+
+
+def test_initial_drg_missing_code():
+    with pytest.raises(DRGGroupingError, match="codes are required"):
+        calculate_initial_drg(
+            date(2025, 5, 15),
+            "inpatient",
+            "",
+            "027034Z"
+        )
+
+
+def test_initial_drg_unknown_combination():
+    with pytest.raises(DRGGroupingError, match="No matching"):
+        calculate_initial_drg(
+            date(2025, 5, 15),
+            "inpatient",
+            "INVALID",
+            "027034Z"
+        )
