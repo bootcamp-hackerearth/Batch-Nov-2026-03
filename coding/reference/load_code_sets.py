@@ -7,6 +7,24 @@ from typing import Optional
 DIR_PATTERN = re.compile(r"^fy(202[567])_(apr|oct)$")
 
 
+class InvalidCodeDateError(ValueError):
+    def __init__(
+        self,
+        code: str,
+        dos: date,
+        effective_from: date,
+        effective_to: date,
+    ) -> None:
+        self.code = code
+        self.dos = dos
+        self.effective_from = effective_from
+        self.effective_to = effective_to
+        super().__init__(
+            f"Code '{code}' invalid on DOS {dos.isoformat()} "
+            f"(effective {effective_from.isoformat()}..{effective_to.isoformat()})"
+        )
+
+
 @dataclass
 class CodeSet:
     code_set_id: str
@@ -18,6 +36,12 @@ class CodeSet:
 
     def is_valid_on(self, dos: date) -> bool:
         return self.effective_from <= dos and self.effective_to >= dos
+
+    def validate_on(self, dos: date):
+        if not self.is_valid_on(dos):
+            raise InvalidCodeDateError(
+                self.code_set_id, dos, self.effective_from, self.effective_to
+            )
 
     def add_code(self, code, description, billable):
         """
@@ -36,7 +60,7 @@ class CodeSet:
             system=self.system,
             version=self.version,
             effective_from=self.effective_from,
-            effective_to=self.effective_from,
+            effective_to=self.effective_to,
             code=code,
             description=description,
             billable=billable,
@@ -133,7 +157,7 @@ def load_icd10(base_dir: Path = Path("data")) -> dict[str, CodeSet]:
         are stored with particular formatting
 
     Returns:
-        dict[str, CodeSet]: A dictionary with key as an id used to refer to 
+        dict[str, CodeSet]: A dictionary with key as an id used to refer to
         code set and the corresponding CodeSet object.
     """
     loaded: dict[str, CodeSet] = {}
@@ -180,7 +204,7 @@ def load_icd10(base_dir: Path = Path("data")) -> dict[str, CodeSet]:
 
 
 def main() -> None:
-    """ Runs only when this file is executed as script."""
+    """Runs only when this file is executed as script."""
     code_sets = load_icd10(Path("data"))
     if not code_sets:
         print("No code sets loaded.")
