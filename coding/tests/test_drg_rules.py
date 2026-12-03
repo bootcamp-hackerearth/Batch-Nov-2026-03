@@ -108,3 +108,80 @@ def test_integrated_unsupported_codes():
             diagnosis_code="J189",
             procedure_code="027034Z",
         )
+from types import SimpleNamespace
+from coding.grouping.drg import (
+    extract_grouping_codes,
+    group_final_codes,
+)
+
+
+def make_final_codes():
+    return [
+        SimpleNamespace(
+            encounter_id="ENC001",
+            code="I2102",
+            code_type="ICD-10-CM",
+            seq=1
+        ),
+        SimpleNamespace(
+            encounter_id="ENC001",
+            code="027034Z",
+            code_type="ICD-10-PCS",
+            seq=2
+        ),
+    ]
+
+
+def test_extract_grouping_codes():
+    assert extract_grouping_codes(
+        "ENC001", make_final_codes()
+    ) == ("I2102", "027034Z")
+
+
+def test_group_final_codes():
+    result = group_final_codes(
+        "ENC001",
+        "final",
+        date(2025, 5, 15),
+        "inpatient",
+        make_final_codes()
+    )
+
+    assert result.drg_code == "322"
+    assert result.drg_version == "FY2025-APR"
+
+
+def test_missing_principal_diagnosis():
+    codes = make_final_codes()[1:]
+
+    with pytest.raises(DRGGroupingError):
+        extract_grouping_codes("ENC001", codes)
+
+
+def test_missing_procedure():
+    codes = make_final_codes()[:1]
+
+    with pytest.raises(DRGGroupingError):
+        extract_grouping_codes("ENC001", codes)
+
+
+def test_multiple_procedures():
+    codes = make_final_codes()
+    codes.append(
+        SimpleNamespace(
+            encounter_id="ENC001",
+            code="0DTJ4ZZ",
+            code_type="ICD-10-PCS",
+            seq=3
+        )
+    )
+
+    with pytest.raises(DRGGroupingError):
+        extract_grouping_codes("ENC001", codes)
+
+
+def test_different_encounter():
+    with pytest.raises(DRGGroupingError):
+        extract_grouping_codes(
+            "ENC002", make_final_codes()
+        )

@@ -98,3 +98,61 @@ def group_encounter(
         drg_code,
         drg_version
     )
+def extract_grouping_codes(
+    enc_id: str,
+    final_codes: list
+) -> tuple[str, str]:
+    """Extract principal diagnosis and procedure for demo grouping."""
+
+    encounter_codes = [
+        item for item in final_codes
+        if item.encounter_id == enc_id
+    ]
+
+    diagnoses = [
+        item.code for item in encounter_codes
+        if item.code_type == "ICD-10-CM"
+        and item.seq == 1
+    ]
+
+    procedures = [
+        item.code for item in encounter_codes
+        if item.code_type == "ICD-10-PCS"
+    ]
+
+    if len(diagnoses) != 1:
+        raise DRGGroupingError(
+            "Exactly one principal diagnosis is required."
+        )
+
+    if len(procedures) != 1:
+        raise DRGGroupingError(
+            "Demo grouping requires exactly one procedure."
+        )
+
+    return diagnoses[0], procedures[0]
+def group_final_codes(
+    enc_id: str,
+    status: str,
+    discharge_date: date,
+    patient_type: str,
+    final_codes: list
+) -> DRGResult:
+    """Group an encounter using its finalised medical codes."""
+
+    validate_encounter_status(status)
+    validate_patient_type(patient_type)
+
+    diagnosis_code, procedure_code = extract_grouping_codes(
+        enc_id,
+        final_codes
+    )
+
+    return group_encounter(
+        enc_id=enc_id,
+        status=status,
+        discharge_date=discharge_date,
+        patient_type=patient_type,
+        diagnosis_code=diagnosis_code,
+        procedure_code=procedure_code
+    )
