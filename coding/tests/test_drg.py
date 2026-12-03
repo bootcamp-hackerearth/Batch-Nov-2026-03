@@ -142,3 +142,47 @@ def test_grouping_rejects_outpatient():
             date(2026, 12, 2),
             patient_type="outpatient"
         )
+def test_successful_grouping():
+    def mock_grouper(enc_id, discharge_date):
+        return "193"
+
+    result = group_encounter(
+        "ENC001",
+        "final",
+        date(2026, 12, 2),
+        patient_type="inpatient",
+        grouper=mock_grouper
+    )
+
+    assert result.enc_id == "ENC001"
+    assert result.drg_code == "193"
+    assert result.drg_version == "FY2027"
+    assert result.grouped_at.tzinfo == timezone.utc
+
+
+def test_grouping_empty_drg_code():
+    with pytest.raises(
+        DRGGroupingError,
+        match="No valid DRG code"
+    ):
+        group_encounter(
+            "ENC001",
+            "final",
+            date(2026, 12, 2),
+            patient_type="inpatient",
+            grouper=lambda enc_id, discharge_date: ""
+        )
+
+
+def test_grouping_blank_drg_code():
+    with pytest.raises(
+        DRGGroupingError,
+        match="No valid DRG code"
+    ):
+        group_encounter(
+            "ENC001",
+            "final",
+            date(2026, 12, 2),
+            patient_type="inpatient",
+            grouper=lambda enc_id, discharge_date: "   "
+        )

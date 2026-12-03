@@ -6,7 +6,9 @@ from coding.audit.sample import (
     is_eligible_for_audit,
     select_audit_sample,
     filter_monthly_encounters,
-    select_monthly_audit_sample
+    select_monthly_audit_sample,
+    create_audit_encounter,
+    validate_drg_weight
 )
 
 
@@ -138,3 +140,82 @@ def test_missing_finalisation_date():
 
     with pytest.raises(ValueError):
         filter_monthly_encounters(encounters, 2026, 12)
+def test_create_audit_encounter():
+    def mock_weight_lookup(drg_code, discharge_date):
+        weights = {
+            "195": 1.2,
+            "193": 2.0
+        }
+        return weights[drg_code]
+
+    result = create_audit_encounter(
+        enc_id="ENC001",
+        initial_drg_code="195",
+        final_drg_code="193",
+        discharge_date=date(2026, 12, 1),
+        finalised_date=date(2026, 12, 2),
+        weight_lookup=mock_weight_lookup
+    )
+
+    assert result.enc_id == "ENC001"
+    assert result.initial_weight == 1.2
+    assert result.final_weight == 2.0
+    assert result.finalised_date == date(2026, 12, 2)
+
+    assert is_eligible_for_audit(
+        result.initial_weight,
+        result.final_weight
+    ) is True
+
+
+def test_audit_weight_lookup_discharge_date():
+    lookup_dates = []
+
+    def mock_weight_lookup(drg_code, discharge_date):
+        lookup_dates.append(discharge_date)
+        return 1.5
+
+    create_audit_encounter(
+        enc_id="ENC002",
+        initial_drg_code="195",
+        final_drg_code="193",
+        discharge_date=date(2026, 9, 30),
+        finalised_date=date(2026, 10, 1),
+        weight_lookup=mock_weight_lookup
+    )
+
+    assert lookup_dates == [
+        date(2026, 9, 30),
+        date(2026, 9, 30)
+    ]
+
+def test_valid_drg_weight():
+    assert validate_drg_weight(1.5) is None
+
+
+@pytest.mark.parametrize("weight", [
+    None,
+    -1.0,
+    float("inf"),
+    float("nan"),
+    "invalid",
+    True
+])
+def test_invalid_drg_weight(weight):
+    with pytest.raises(ValueError):
+        validate_drg_weight(weight)
+
+
+def test_missing_reference_weight():
+    with pytest.raises(
+        ValueError,
+        match="DRG reference weight is missing"
+    ):
+        create_audit_encounter(
+            enc_id="ENC001",
+            initial_drg_code="195",
+            final_drg_code="193",
+            discharge_date=date(2026, 12, 1),
+            finalised_date=date(2026, 12, 2),
+            weight_lookup=lambda code, dos: None
+        )

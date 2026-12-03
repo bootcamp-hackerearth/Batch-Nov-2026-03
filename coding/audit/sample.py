@@ -1,7 +1,9 @@
+import math
 import random
 import logging
 from dataclasses import dataclass
 from datetime import date
+from typing import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -115,3 +117,41 @@ def select_monthly_audit_sample(
     return select_audit_sample(
         monthly_encounters, sample_pct, seed
     )
+def create_audit_encounter(
+    enc_id: str,
+    initial_drg_code: str,
+    final_drg_code: str,
+    discharge_date: date,
+    finalised_date: date,
+    weight_lookup: Callable[[str, date], float | None]
+) -> AuditEncounter:
+    """Create an audit encounter using reference DRG weights."""
+
+    initial_weight = weight_lookup(
+        initial_drg_code, discharge_date
+    )
+
+    final_weight = weight_lookup(
+        final_drg_code, discharge_date
+    )
+
+    validate_drg_weight(initial_weight)
+    validate_drg_weight(final_weight)
+
+    return AuditEncounter(
+        enc_id=enc_id,
+        initial_weight=initial_weight,
+        final_weight=final_weight,
+        finalised_date=finalised_date
+    )
+def validate_drg_weight(weight: float | None) -> None:
+    """Ensure the DRG reference weight is valid."""
+
+    if weight is None:
+        raise ValueError("DRG reference weight is missing.")
+
+    if not isinstance(weight, (int, float)) or isinstance(weight, bool):
+        raise ValueError("DRG weight must be numeric.")
+
+    if not math.isfinite(weight) or weight < 0:
+        raise ValueError("DRG weight must be finite and non-negative.")

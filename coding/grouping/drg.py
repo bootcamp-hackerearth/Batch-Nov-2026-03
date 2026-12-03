@@ -1,3 +1,4 @@
+from typing import Callable, Optional
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from datetime import date
@@ -52,7 +53,8 @@ def group_encounter(
     status: str,
     discharge_date: date,
     *,
-    patient_type: str
+    patient_type: str,
+    grouper: Optional[Callable[[str, date], str]] = None
 ) -> DRGResult:
     """Group a finalised inpatient encounter into a DRG."""
 
@@ -61,7 +63,21 @@ def group_encounter(
 
     fiscal_year = get_fiscal_year(discharge_date)
 
-    raise DRGGroupingError(
-        f"DRG grouping logic for FY{fiscal_year} "
-        "is not yet available."
+    if grouper is None:
+        raise DRGGroupingError(
+            f"DRG grouping logic for FY{fiscal_year} "
+            "is not yet available."
+        )
+
+    drg_code = grouper(enc_id, discharge_date)
+
+    if not drg_code or not drg_code.strip():
+        raise DRGGroupingError(
+            "No valid DRG code was returned."
+        )
+
+    return create_drg_result(
+        enc_id,
+        drg_code,
+        f"FY{fiscal_year}"
     )
