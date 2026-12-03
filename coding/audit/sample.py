@@ -172,3 +172,30 @@ def create_audit_from_drg_result(
         finalised_date=finalised_date,
         weight_lookup=weight_lookup
     )
+
+
+def build_drg_weight_lookup(drg_sets):
+    """Create a weight lookup function using loaded DRG reference data."""
+
+    from coding.reference.drg_loader import DRGSet
+
+    def weight_lookup(
+        drg_code: str,
+        discharge_date: date
+    ) -> float | None:
+
+        code_obj = DRGSet.lookup_by_dos(
+            drg_sets,
+            drg_code,
+            discharge_date
+        )
+
+        if code_obj is None or code_obj.Weight is None:
+            logger.warning("DRG reference weight unavailable.")
+            return None
+
+        logger.debug("DRG reference weight retrieved successfully.")
+
+        return code_obj.Weight
+
+    return weight_lookup

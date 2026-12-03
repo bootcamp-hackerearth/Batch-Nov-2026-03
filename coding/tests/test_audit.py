@@ -259,3 +259,34 @@ def test_audit_from_drg_result(
         audit.initial_weight,
         audit.final_weight
     ) == expected
+
+    
+def test_reference_drg_weight_lookup():
+    from datetime import date
+    from coding.reference.drg_loader import load_drg
+    from coding.audit.sample import build_drg_weight_lookup
+
+    lookup = build_drg_weight_lookup(load_drg())
+
+    assert lookup("399", date(2025, 5, 15)) == 1.1447
+    assert lookup("322", date(2025, 5, 15)) == 1.763
+
+
+def test_reference_drg_weight_lookup_invalid_date():
+    from datetime import date
+    from coding.reference.drg_loader import load_drg
+    from coding.audit.sample import build_drg_weight_lookup
+
+    lookup = build_drg_weight_lookup(load_drg())
+
+    assert lookup("322", date(2025, 10, 15)) is None
+
+
+def test_reference_drg_weight_lookup_invalid_code():
+    from datetime import date
+    from coding.reference.drg_loader import load_drg
+    from coding.audit.sample import build_drg_weight_lookup
+
+    lookup = build_drg_weight_lookup(load_drg())
+
+    assert lookup("INVALID", date(2025, 5, 15)) is None
