@@ -1,0 +1,145 @@
+import math
+import re
+from dataclasses import dataclass
+from typing import Any
+
+
+# Common words that are less useful for medical code matching
+# ("with" and "without" are kept because they change clinical meaning)
+GENERIC_WORDS = {
+    "the", "a", "an", "of",
+    "and", "or", "in", "on", "to", "due",
+    "unspecified", "other",
+}
+
+
+def tokenize(text: str) -> list[str]:
+    """Convert text into lowercase tokens."""
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def normalize_text(text: str) -> str:
+    """Normalize text while preserving word order."""
+    return " ".join(tokenize(text))
+
+
+def get_important_tokens(text: str) -> set[str]:
+    """Remove generic words from the tokenized text."""
+    return {
+        token
+        for token in tokenize(text)
+        if token not in GENERIC_WORDS
+    }
+
+
+@dataclass
+class ClassifierWeights:
+    """Weights assigned to each matching feature."""
+
+    keyword: float = 0.4
+    phrase: float = 0.35
+    token_coverage: float = 0.25
+
+
+class CodeSuggestionClassifier:
+    """Score medical code candidates based on text matching."""
+
+    def __init__(self, weights: ClassifierWeights | None = None):
+        self.weights = weights or ClassifierWeights()
+
+        values = (
+            self.weights.keyword,
+            self.weights.phrase,
+            self.weights.token_coverage,
+        )
+        if any(
+            isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w < 0
+            for w in values
+        ):
+            raise ValueError("Classifier weights must be finite non-negative numbers.")
+
+        self._total_weight = sum(values)
+        if self._total_weight <= 0:
+            raise ValueError("Classifier weights must have a positive total.")
+
+    def extract_features(self, candidate: dict[str, Any]) -> dict[str, float]:
+        """Extract matching features from a candidate."""
+        description = candidate.get("description", "")
+        evidence = candidate.get("evidence", "")
+        matched_terms = candidate.get("matched_terms", [])
+
+        if not isinstance(description, str):
+            description = ""
+        if not isinstance(evidence, str):
+            evidence = ""
+        if not isinstance(matched_terms, (list, tuple)):
+            matched_terms = []
+
+        description_tokens = get_important_tokens(description)
+        evidence_tokens = get_important_tokens(evidence)
+
+        matched_tokens = set()
+        for term in matched_terms:
+            if isinstance(term, str):
+                matched_tokens.update(get_important_tokens(term))
+
+        # Feature 1: Keyword matching
+        if description_tokens:
+            keyword_score = len(description_tokens & matched_tokens) / len(description_tokens)
+        else:
+            keyword_score = 0.0
+
+        # Feature 2: Phrase matching
+        normalized_evidence = normalize_text(evidence)
+        phrase_score = 0.0
+        for term in matched_terms:
+            if not isinstance(term, str) or not term.strip():
+                continue
+            normalized_term = normalize_text(term)
+            if normalized_term and re.search(
+                rf"(?<!\w){re.escape(normalized_term)}(?!\w)",
+                normalized_evidence,
+            ):
+                phrase_score = 1.0
+                break
+
+        # Feature 3: Evidence token coverage
+        if description_tokens:
+            token_coverage_score = len(description_tokens & evidence_tokens) / len(description_tokens)
+        else:
+            token_coverage_score = 0.0
+
+        return {
+            "keyword_score": round(keyword_score, 3),
+            "phrase_score": round(phrase_score, 3),
+            "token_coverage_score": round(token_coverage_score, 3),
+        }
+
+    def calculate_rule_match_score(self, features: dict[str, float]) -> float:
+        """Calculate the normalized weighted rule matching score."""
+        score = (
+            self.weights.keyword * features["keyword_score"]
+            + self.weights.phrase * features["phrase_score"]
+            + self.weights.token_coverage * features["token_coverage_score"]
+        ) / self._total_weight
+
+        return round(max(0.0, min(score, 1.0)), 3)
+
+    def score_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:
+        """Extract features and calculate score and confidence for one candidate."""
+        features = self.extract_features(candidate)
+        rule_match_score = self.calculate_rule_match_score(features)
+
+        scored_candidate = candidate.copy()
+        scored_candidate["features"] = features
+        scored_candidate["rule_match_score"] = rule_match_score
+        scored_candidate["confidence"] = rule_match_score
+
+        return scored_candidate
+
+    def score_candidates(
+        self,
+        candidates: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Score all candidates generated by the rules module."""
+        return [self.score_candidate(candidate) for candidate in candidates]
