@@ -1,3 +1,4 @@
+from coding.grouping.rules import lookup_drg
 from typing import Callable, Optional
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -54,7 +55,9 @@ def group_encounter(
     discharge_date: date,
     *,
     patient_type: str,
-    grouper: Optional[Callable[[str, date], str]] = None
+    grouper: Optional[Callable[[str, date], str]] = None,
+    diagnosis_code: Optional[str] = None,
+    procedure_code: Optional[str] = None
 ) -> DRGResult:
     """Group a finalised inpatient encounter into a DRG."""
 
@@ -62,14 +65,28 @@ def group_encounter(
     validate_patient_type(patient_type)
 
     fiscal_year = get_fiscal_year(discharge_date)
+    drg_version = f"FY{fiscal_year}"
 
-    if grouper is None:
+    if grouper is not None:
+        drg_code = grouper(enc_id, discharge_date)
+
+    elif diagnosis_code and procedure_code:
+        try:
+            drg_code = lookup_drg(
+                diagnosis_code,
+                procedure_code,
+                discharge_date
+            )
+            drg_version = "FY2025-APR"
+
+        except ValueError as exc:
+            raise DRGGroupingError(str(exc)) from exc
+
+    else:
         raise DRGGroupingError(
             f"DRG grouping logic for FY{fiscal_year} "
             "is not yet available."
         )
-
-    drg_code = grouper(enc_id, discharge_date)
 
     if not drg_code or not drg_code.strip():
         raise DRGGroupingError(
@@ -79,5 +96,5 @@ def group_encounter(
     return create_drg_result(
         enc_id,
         drg_code,
-        f"FY{fiscal_year}"
+        drg_version
     )
