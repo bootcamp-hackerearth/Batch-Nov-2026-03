@@ -155,3 +155,20 @@ def validate_drg_weight(weight: float | None) -> None:
 
     if not math.isfinite(weight) or weight < 0:
         raise ValueError("DRG weight must be finite and non-negative.")
+def create_audit_from_drg_result(
+    initial_drg_code: str,
+    final_drg_result,
+    discharge_date: date,
+    finalised_date: date,
+    weight_lookup: Callable[[str, date], float | None]
+) -> AuditEncounter:
+    """Create an audit record from the final DRG result."""
+
+    return create_audit_encounter(
+        enc_id=final_drg_result.enc_id,
+        initial_drg_code=initial_drg_code,
+        final_drg_code=final_drg_result.drg_code,
+        discharge_date=discharge_date,
+        finalised_date=finalised_date,
+        weight_lookup=weight_lookup
+    )

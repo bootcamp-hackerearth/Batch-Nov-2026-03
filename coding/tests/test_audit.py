@@ -219,3 +219,43 @@ def test_missing_reference_weight():
             finalised_date=date(2026, 12, 2),
             weight_lookup=lambda code, dos: None
         )
+from datetime import date
+from coding.grouping.drg import create_drg_result
+from coding.audit.sample import create_audit_from_drg_result
+
+
+@pytest.mark.parametrize(
+    "initial_weight, final_weight, expected",
+    [
+        (1.2, 1.8, True),
+        (1.8, 1.2, False),
+        (1.5, 1.5, False),
+    ],
+)
+def test_audit_from_drg_result(
+    initial_weight, final_weight, expected
+):
+    result = create_drg_result(
+        "ENC001", "322", "FY2025-APR"
+    )
+
+    weights = {
+        "399": initial_weight,
+        "322": final_weight
+    }
+
+    audit = create_audit_from_drg_result(
+        "399",
+        result,
+        date(2025, 5, 15),
+        date(2025, 5, 16),
+        lambda code, dos: weights.get(code)
+    )
+
+    assert audit.enc_id == "ENC001"
+    assert audit.initial_weight == initial_weight
+    assert audit.final_weight == final_weight
+    assert is_eligible_for_audit(
+        audit.initial_weight,
+        audit.final_weight
+    ) == expected
