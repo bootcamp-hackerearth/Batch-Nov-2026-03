@@ -44,6 +44,18 @@ class CodeSet:
                 self.code_set_id, dos, self.effective_from, self.effective_to
             )
 
+    def get_related_codes(self, code: str) -> list["Code"]:
+        target = code.strip().replace(".", "").upper()
+        if len(target) < 3 or target not in self._codes:
+            return []
+
+        prefix = target[:3]
+        return [
+            item
+            for candidate_code, item in self._codes.items()
+            if candidate_code != target and candidate_code.startswith(prefix)
+        ]
+
     def add_code(self, code, description, billable):
         """
         Creates new code instances
