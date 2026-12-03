@@ -108,12 +108,34 @@ class Code(CodeSet):
 
 
 def _date_bounds(year: int, period: str) -> tuple[date, date]:
+    """
+    Matches the month mentioned in the codeset directory with appropriate
+    effective time period for the codeset
+
+    Args:
+        year (int): Year
+        period (str): Month passed as 'MMM'
+
+    Returns:
+        tuple[date,date]: Tuple with effective_from, effective_to dates
+    """
     if period == "oct":
         return date(year - 1, 10, 1), date(year, 3, 31)
     return date(year, 4, 1), date(year, 9, 30)
 
 
-def load_code_sets(base_dir: Path = Path("data")) -> dict[str, CodeSet]:
+def load_icd10(base_dir: Path = Path("data")) -> dict[str, CodeSet]:
+    """
+    Loads all ICD-10-CM and ICD-10-PCS order files into a dictionary.
+
+    Args:
+        base_dir (Path): Path to the data directory where all order files
+        are stored with particular formatting
+
+    Returns:
+        dict[str, CodeSet]: A dictionary with key as an id used to refer to 
+        code set and the corresponding CodeSet object.
+    """
     loaded: dict[str, CodeSet] = {}
     system_map = {
         "icd10cm": "ICD-10-CM",
@@ -158,7 +180,8 @@ def load_code_sets(base_dir: Path = Path("data")) -> dict[str, CodeSet]:
 
 
 def main() -> None:
-    code_sets = load_code_sets(Path("data"))
+    """ Runs only when this file is executed as script."""
+    code_sets = load_icd10(Path("data"))
     if not code_sets:
         print("No code sets loaded.")
         return
