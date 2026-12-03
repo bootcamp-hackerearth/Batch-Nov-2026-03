@@ -1,5 +1,9 @@
+# _pycache_
+__pycache__/
+
 # VS Code
 .vscode
 
 # Others
 .env
+
