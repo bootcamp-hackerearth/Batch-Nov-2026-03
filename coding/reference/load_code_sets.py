@@ -7,6 +7,13 @@ from typing import Optional
 
 DIR_PATTERN = re.compile(r"^fy(202[567])_(apr|oct)$")
 
+__all__ = [
+    "Code",
+    "CodeSet",
+    "InvalidCodeDateError",
+    "load_icd10",
+]
+
 
 class InvalidCodeDateError(ValueError):
     def __init__(

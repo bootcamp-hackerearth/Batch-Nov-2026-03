@@ -8,6 +8,13 @@ from typing import Iterable, Optional
 
 DIR_PATTERN = re.compile(r"^fy(202[567])_(apr|oct)$")
 
+__all__ = [
+    "DRGCode",
+    "DRGSet",
+    "InvalidForDOS",
+    "load_drg",
+]
+
 
 class InvalidForDOS(ValueError):
     """Raises when date of service doesn't fall within effective dates."""
