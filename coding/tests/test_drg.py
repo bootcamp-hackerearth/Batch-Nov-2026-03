@@ -8,6 +8,7 @@ from coding.grouping.drg import (
     DRGResult,
     DRGGroupingError,
     validate_encounter_status,
+    validate_patient_type,
     create_drg_result,
     group_encounter
 )
@@ -83,7 +84,8 @@ def test_grouping_rejects_pending_encounter():
         group_encounter(
             "ENC001",
             "pending",
-            date(2026, 12, 2)
+            date(2026, 12, 2),
+            patient_type="inpatient"
         )
 
 
@@ -95,7 +97,8 @@ def test_grouping_requires_fy2027_logic():
         group_encounter(
             "ENC001",
             "final",
-            date(2026, 12, 2)
+            date(2026, 12, 2),
+            patient_type="inpatient"
         )
 
 
@@ -107,5 +110,35 @@ def test_grouping_requires_fy2026_logic():
         group_encounter(
             "ENC002",
             "final",
-            date(2026, 9, 30)
+            date(2026, 9, 30),
+            patient_type="inpatient"
+        )
+# Patient type validation tests
+
+def test_inpatient_encounter():
+    assert validate_patient_type("inpatient") is None
+
+
+def test_outpatient_encounter():
+    with pytest.raises(
+        DRGGroupingError,
+        match="only to inpatient encounters"
+    ):
+        validate_patient_type("outpatient")
+
+
+def test_invalid_patient_type():
+    with pytest.raises(DRGGroupingError):
+        validate_patient_type("unknown")
+
+def test_grouping_rejects_outpatient():
+    with pytest.raises(
+        DRGGroupingError,
+        match="only to inpatient encounters"
+    ):
+        group_encounter(
+            "ENC003",
+            "final",
+            date(2026, 12, 2),
+            patient_type="outpatient"
         )

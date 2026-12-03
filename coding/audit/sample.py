@@ -7,7 +7,6 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass
-@dataclass
 class AuditEncounter:
     enc_id: str
     initial_weight: float
@@ -74,7 +73,7 @@ def select_audit_sample(
     logger.info("Selected encounters: %d", len(selected))
 
     return [encounter.enc_id for encounter in selected]
-    
+
 def filter_monthly_encounters(
     encounters: list[AuditEncounter],
     year: int,
