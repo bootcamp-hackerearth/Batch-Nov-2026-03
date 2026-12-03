@@ -17,9 +17,7 @@ def fy2026_set() -> CodeSet:
 
 def test_t01_code_set_by_dos(fy2026_set: CodeSet) -> None:
     code: Code = fy2026_set.add_code(
-        "E11.9",
-        "Type 2 diabetes mellitus without complications",
-        True
+        "E11.9", "Type 2 diabetes mellitus without complications", True
     )
 
     assert fy2026_set.is_valid_on(date(2026, 1, 15)) is True
@@ -47,7 +45,7 @@ def test_f01_effective_date_boundaries(
     code: Code = fy2026_set.add_code(
         "02HV33Z",
         "Insertion of Intraluminal Device into Superior Vena Cava, Percutaneous Approach",
-        True
+        True,
     )
     assert code.is_valid_on(dos) is expected
     if expected:
@@ -59,9 +57,15 @@ def test_f01_effective_date_boundaries(
 
 def test_f01_select_code_set_for_dos_and_ts01() -> None:
     sets = [
-        CodeSet("ICD10CM-FY2024", "ICD10CM", "FY2024", date(2023, 10, 1), date(2024, 9, 30)),
-        CodeSet("ICD10CM-FY2025", "ICD10CM", "FY2025", date(2024, 10, 1), date(2025, 9, 30)),
-        CodeSet("ICD10CM-FY2026", "ICD10CM", "FY2026", date(2025, 10, 1), date(2026, 9, 30)),
+        CodeSet(
+            "ICD10CM-FY2024", "ICD10CM", "FY2024", date(2023, 10, 1), date(2024, 9, 30)
+        ),
+        CodeSet(
+            "ICD10CM-FY2025", "ICD10CM", "FY2025", date(2024, 10, 1), date(2025, 9, 30)
+        ),
+        CodeSet(
+            "ICD10CM-FY2026", "ICD10CM", "FY2026", date(2025, 10, 1), date(2026, 9, 30)
+        ),
     ]
 
     selected_2026 = next((s for s in sets if s.is_valid_on(date(2026, 5, 10))), None)
@@ -97,11 +101,7 @@ def test_f01_batch_ten_codes_and_metadata(tmp_path) -> None:
     codes: list[Code] = []
     for line in lines[1:]:
         c_id, desc, billable_s, start_s, end_s = line.split(",")
-        code = code_set.add_code(
-            c_id,
-            desc,
-            billable_s.lower() == "true"
-        )
+        code = code_set.add_code(c_id, desc, billable_s.lower() == "true")
         codes.append(code)
 
     assert all(c.is_valid_on(date(2026, 2, 1)) for c in codes)
