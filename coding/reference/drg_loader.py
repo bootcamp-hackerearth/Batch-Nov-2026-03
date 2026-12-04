@@ -8,6 +8,13 @@ from typing import Iterable, Optional
 
 DIR_PATTERN = re.compile(r"^fy(202[567])_(apr|oct)$")
 
+__all__ = [
+    "DRGCode",
+    "DRGSet",
+    "InvalidForDOS",
+    "load_drg",
+]
+
 
 class InvalidForDOS(ValueError):
     """Raises when date of service doesn't fall within effective dates."""
@@ -208,7 +215,7 @@ class DRGCode(DRGSet):
 
 
 def load_drg(
-    base_dir: Path = Path("data"),
+    base_dir: str|Path = Path("data"),
     periods: Optional[Iterable[str]] = None,
 ) -> dict[str, DRGSet]:
     """
@@ -216,6 +223,7 @@ def load_drg(
     Skips missing/empty folders automatically, and optionally filters by `periods`
     (e.g. {"fy2025_apr"}).
     """
+    base_dir = Path(base_dir)
     loaded: dict[str, DRGSet] = {}
     drg_dir = base_dir / "ms-drg"
     if not drg_dir.exists():
