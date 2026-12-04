@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Optional
+from typing import Any, Optional
 
 from config import (
     AUDIT_SAMPLE_PCT,
@@ -30,7 +30,7 @@ from coding.audit.sample import (
     select_audit_sample,
     select_monthly_audit_sample,
 )
-from coding.finalise.checks import check_checks
+from coding.finalise.checks import FinalCode, finalise_encounter
 from coding.grouping.drg import (
     DRGGroupingError,
     DRGResult,
@@ -46,6 +46,10 @@ from coding.reference.load_code_sets import (
 )
 from coding.routing.batch import process_batch
 from coding.routing.queries import Query
+from coding.suggest.classifier import CodeSuggestionClassifier
+from coding.suggest.evidence import EvidenceProcessor
+from coding.suggest.rules import generate_rule_candidates
+from coding.suggest.sentences import split_sentences
 
 VALID_POA_VALUES = frozenset({"Y", "N", "U", "W"})
 
@@ -154,51 +158,7 @@ def build_hardcoded_encounters() -> list[PatientEncounter]:
                     ),
                 ),
             ],
-            suggestions=[
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1001-CM",
-                    enc_id="a3f8c210-4b9e-4d1a-8f3c-102938475601",
-                    code="I2102",
-                    code_type="ICD-10-CM",
-                    confidence=0.95,
-                    evidence_note_id="11a1b2c3-d4e5-4f60-8a7b-102938475611",
-                    evidence_sentence_no=2,
-                    evidence_text=(
-                        "Final principal diagnosis: ST elevation (STEMI) myocardial "
-                        "infarction involving left anterior descending coronary artery."
-                    ),
-                    seq=1,
-                    poa="Y",
-                    keywords=[
-                        "ST elevation myocardial infarction",
-                        "STEMI",
-                        "left anterior descending coronary artery",
-                    ],
-                ),
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1001-PCS",
-                    enc_id="a3f8c210-4b9e-4d1a-8f3c-102938475601",
-                    code="027034Z",
-                    code_type="ICD-10-PCS",
-                    confidence=0.92,
-                    evidence_note_id="11a1b2c3-d4e5-4f60-8a7b-102938475611",
-                    evidence_sentence_no=4,
-                    evidence_text=(
-                        "Procedure performed on 2025-05-12: Dilation of coronary artery, "
-                        "one artery with drug-eluting intraluminal device, percutaneous "
-                        "approach via right radial artery access using a single everolimus "
-                        "drug-eluting stent."
-                    ),
-                    seq=2,
-                    poa=None,
-                    keywords=[
-                        "dilation of coronary artery",
-                        "one artery",
-                        "drug-eluting intraluminal device",
-                        "percutaneous approach",
-                    ],
-                ),
-            ],
+            suggestions=[],
         ),
         PatientEncounter(
             enc_id="b7e49d20-8c31-4a6f-9e2b-203948576102",
@@ -250,47 +210,7 @@ def build_hardcoded_encounters() -> list[PatientEncounter]:
                     ),
                 ),
             ],
-            suggestions=[
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1002-CM",
-                    enc_id="b7e49d20-8c31-4a6f-9e2b-203948576102",
-                    code="K3530",
-                    code_type="ICD-10-CM",
-                    confidence=0.91,
-                    evidence_note_id="22b2c3d4-e5f6-4a71-9b8c-203948576221",
-                    evidence_sentence_no=2,
-                    evidence_text=(
-                        "Intraoperative findings confirmed acute appendicitis with "
-                        "localized peritonitis, without perforation or gangrene."
-                    ),
-                    seq=1,
-                    poa="Y",
-                    keywords=[
-                        "acute appendicitis",
-                        "localized peritonitis",
-                        "without perforation or gangrene",
-                    ],
-                ),
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1002-PCS",
-                    enc_id="b7e49d20-8c31-4a6f-9e2b-203948576102",
-                    code="0DTJ4ZZ",
-                    code_type="ICD-10-PCS",
-                    confidence=0.90,
-                    evidence_note_id="22b2c3d4-e5f6-4a71-9b8c-203948576221",
-                    evidence_sentence_no=3,
-                    evidence_text=(
-                        "Standard three-port laparoscopic surgery was performed: "
-                        "resection of appendix, percutaneous endoscopic approach."
-                    ),
-                    seq=2,
-                    poa=None,
-                    keywords=[
-                        "resection of appendix",
-                        "percutaneous endoscopic approach",
-                    ],
-                ),
-            ],
+            suggestions=[],
         ),
         PatientEncounter(
             enc_id="c9d12a54-3f78-4c92-b5a1-304958671203",
@@ -343,46 +263,7 @@ def build_hardcoded_encounters() -> list[PatientEncounter]:
                     ),
                 ),
             ],
-            suggestions=[
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1003-CM",
-                    enc_id="c9d12a54-3f78-4c92-b5a1-304958671203",
-                    code="M1711",
-                    code_type="ICD-10-CM",
-                    confidence=0.89,
-                    evidence_note_id="33c3d4e5-f6a7-4b82-8c9d-304958671331",
-                    evidence_sentence_no=1,
-                    evidence_text=(
-                        "Diagnosis: Unilateral primary osteoarthritis, right knee, severe "
-                        "tricompartmental degenerative joint disease refractory to "
-                        "conservative therapy."
-                    ),
-                    seq=1,
-                    poa="Y",
-                    keywords=["unilateral primary osteoarthritis", "right knee"],
-                ),
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1003-PCS",
-                    enc_id="c9d12a54-3f78-4c92-b5a1-304958671203",
-                    code="0SRC0J9",
-                    code_type="ICD-10-PCS",
-                    confidence=0.74,  # Matches CDI queried status in Note 2 (< 0.80)
-                    evidence_note_id="33c3d4e5-f6a7-4b82-8c9d-304958671331",
-                    evidence_sentence_no=2,
-                    evidence_text=(
-                        "Procedure performed on 2025-07-08: Replacement of right knee "
-                        "joint with synthetic substitute, cemented, open approach."
-                    ),
-                    seq=2,
-                    poa=None,
-                    keywords=[
-                        "replacement of right knee joint",
-                        "synthetic substitute",
-                        "cemented",
-                        "open approach",
-                    ],
-                ),
-            ],
+            suggestions=[],
         ),
         PatientEncounter(
             enc_id="d4e56b78-1a23-4f45-8c67-405968772304",
@@ -434,43 +315,7 @@ def build_hardcoded_encounters() -> list[PatientEncounter]:
                     ),
                 ),
             ],
-            suggestions=[
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1004-CM",
-                    enc_id="d4e56b78-1a23-4f45-8c67-405968772304",
-                    code="G911",
-                    code_type="ICD-10-CM",
-                    confidence=0.88,
-                    evidence_note_id="44d4e5f6-a7b8-4c93-9d0e-405968772441",
-                    evidence_sentence_no=2,
-                    evidence_text="Principal diagnosis: Obstructive hydrocephalus.",
-                    seq=1,
-                    poa="Y",
-                    keywords=["obstructive hydrocephalus"],
-                ),
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1004-PCS",
-                    enc_id="d4e56b78-1a23-4f45-8c67-405968772304",
-                    code="00160J6",
-                    code_type="ICD-10-PCS",
-                    confidence=0.86,
-                    evidence_note_id="44d4e5f6-a7b8-4c93-9d0e-405968772441",
-                    evidence_sentence_no=3,
-                    evidence_text=(
-                        "Procedure performed on 2025-08-18: Bypass cerebral ventricle to "
-                        "peritoneal cavity with synthetic substitute, open approach "
-                        "(right frontal ventriculoperitoneal shunt placement using "
-                        "programmable silicone shunt catheter and valve system)."
-                    ),
-                    seq=2,
-                    poa=None,
-                    keywords=[
-                        "bypass cerebral ventricle to peritoneal cavity",
-                        "synthetic substitute",
-                        "open approach",
-                    ],
-                ),
-            ],
+            suggestions=[],
         ),
         PatientEncounter(
             enc_id="e8f90c12-6d45-4b89-9a01-506978873405",
@@ -527,48 +372,118 @@ def build_hardcoded_encounters() -> list[PatientEncounter]:
                     ),
                 ),
             ],
-            suggestions=[
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1005-CM",
-                    enc_id="e8f90c12-6d45-4b89-9a01-506978873405",
-                    code="R911",
-                    code_type="ICD-10-CM",
-                    confidence=0.90,
-                    evidence_note_id="55e5f6a7-b8c9-4d04-ae1f-506978873551",
-                    evidence_sentence_no=1,
-                    evidence_text=(
-                        "Indication: 1.4 cm solitary pulmonary nodule identified on "
-                        "chest CT in the apical segment of the right upper lobe."
-                    ),
-                    seq=1,
-                    poa=None,  # POA applies to inpatient diagnoses only (R-06)
-                    keywords=["solitary pulmonary nodule"],
-                ),
-                HardcodedSuggestion(
-                    sugg_id="SUGG-1005-PCS",
-                    enc_id="e8f90c12-6d45-4b89-9a01-506978873405",
-                    code="0BB38ZX",
-                    code_type="ICD-10-PCS",
-                    confidence=0.72,  # Below 0.80 -> triggers clinician query
-                    evidence_note_id="55e5f6a7-b8c9-4d04-ae1f-506978873551",
-                    evidence_sentence_no=2,
-                    evidence_text=(
-                        "Procedure performed: Flexible fiberoptic bronchoscopy with "
-                        "fluoroscopic-guided transbronchial biopsy — excision of right "
-                        "upper lung lobe, via natural or artificial opening endoscopic, "
-                        "diagnostic."
-                    ),
-                    seq=2,
-                    poa=None,
-                    keywords=[
-                        "excision of right upper lung lobe",
-                        "via natural or artificial opening endoscopic",
-                        "diagnostic",
-                    ],
-                ),
-            ],
+            suggestions=[],
         ),
     ]
+
+
+@dataclass
+class _CandidateEntry:
+    """Typed intermediate wrapper for deduplicated suggestion candidates."""
+
+    item: dict[str, Any]
+    code_type: str
+    keywords: list[str]
+
+
+def generate_encounter_suggestions(
+    encounter: PatientEncounter,
+    icd10_sets: dict[str, CodeSet],
+) -> list[HardcodedSuggestion]:
+    """Generate and adapt coding/suggest output into HardcodedSuggestion objects."""
+    classifier = CodeSuggestionClassifier()
+    evidence_processor = EvidenceProcessor()
+    best_by_code: dict[tuple[str, str], _CandidateEntry] = {}
+
+    for note in encounter.notes:
+        sentences = split_sentences(note.text)
+        candidates = generate_rule_candidates(
+            sentences=sentences,
+            code_sets=icd10_sets,
+            dos=encounter.dos,
+        )
+        scored_candidates = classifier.score_candidates(candidates)
+        terms_lookup = {
+            (
+                cand.get("code_set_id"),
+                cand.get("code"),
+                cand.get("sentence_number"),
+            ): list(cand.get("matched_terms") or [])
+            for cand in scored_candidates
+        }
+        note_suggestions = evidence_processor.generate_suggestions(
+            candidates=scored_candidates,
+            enc_id=encounter.enc_id,
+            evidence_note_id=note.note_id,
+            sentences=sentences,
+        )
+
+        for item in note_suggestions:
+            code_type = "ICD-10-CM" if item["type"] == "dx" else "ICD-10-PCS"
+            key = (code_type, str(item["code"]))
+            existing = best_by_code.get(key)
+            if existing is None or float(item["confidence"]) > float(
+                existing.item["confidence"]
+            ):
+                matched_terms = terms_lookup.get(
+                    (
+                        item["code_set_id"],
+                        item["code"],
+                        item["evidence_sentence_no"],
+                    ),
+                    [],
+                )
+                best_by_code[key] = _CandidateEntry(
+                    item=item,
+                    code_type=code_type,
+                    keywords=matched_terms,
+                )
+
+    ranked = sorted(
+        best_by_code.values(),
+        key=lambda entry: (
+            0 if entry.code_type == "ICD-10-CM" else 1,
+            -float(entry.item["confidence"]),
+            int(entry.item["evidence_sentence_no"]),
+            str(entry.item["code"]),
+        ),
+    )
+
+    adapted: list[HardcodedSuggestion] = []
+    next_seq = 2
+    principal_assigned = False
+    for entry in ranked:
+        item = entry.item
+        code_type = entry.code_type
+        if code_type == "ICD-10-CM" and not principal_assigned:
+            seq = 1
+            principal_assigned = True
+        else:
+            seq = next_seq
+            next_seq += 1
+
+        poa = (
+            "Y"
+            if encounter.setting == "inpatient" and code_type == "ICD-10-CM"
+            else None
+        )
+        adapted.append(
+            HardcodedSuggestion(
+                sugg_id=str(item["sugg_id"]),
+                enc_id=str(item["enc_id"]),
+                code=str(item["code"]),
+                code_type=code_type,
+                confidence=float(item["confidence"]),
+                evidence_note_id=str(item["evidence_note_id"]),
+                evidence_sentence_no=int(item["evidence_sentence_no"]),
+                evidence_text=str(item["evidence_text"]),
+                seq=seq,
+                poa=poa,
+                keywords=list(entry.keywords),
+                status=str(item["status"]),
+            )
+        )
+    return adapted
 
 
 def select_code_set_for_dos(
@@ -753,6 +668,7 @@ def run_pipeline(
         print("\n[Step A] Reference Validation & Evidence Traceability (F-01, F-02, R-07):")
         related_codes: dict[str, str] = {}
         batch_payload: list[dict] = []
+        encounter.suggestions = generate_encounter_suggestions(encounter, icd10_sets)
 
         for sugg in encounter.suggestions:
             if not sugg.evidence_text.strip() or sugg.evidence_sentence_no < 1:
@@ -821,9 +737,32 @@ def run_pipeline(
 
         # 5. Finalisation Checks (F-05, R-04, R-05, R-06)
         print("\n[Step C] Finalisation Checks (F-05, R-04..R-06):")
-        print(f"  Finalise module check: {check_checks()}")
         validate_finalisation_rules(encounter, icd10_sets)
-        encounter.status = "final"
+        finalise_payload = [
+            FinalCode(
+                encounter_id=encounter.enc_id,
+                code=s.code,
+                code_type=s.code_type,
+                seq=s.seq,
+                poa=s.poa,
+                is_principal=(s.code_type == "ICD-10-CM" and s.seq == 1),
+            )
+            for s in encounter.suggestions
+            if s.status == "accepted"
+        ]
+        finalise_target = SimpleNamespace(
+            enc_id=encounter.enc_id,
+            dos=encounter.dos.isoformat(),
+            patient_type=encounter.setting,
+            status=encounter.status,
+        )
+        finalise_encounter(
+            encounter=finalise_target,
+            suggestions=encounter.suggestions,
+            queries=encounter.queries,
+            final_codes=finalise_payload,
+        )
+        encounter.status = finalise_target.status
         print(f"  All finalisation rules passed -> encounter status={encounter.status}")
 
         # 6. MS-DRG Grouping (F-06)
