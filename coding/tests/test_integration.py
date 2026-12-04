@@ -1,6 +1,6 @@
 import pytest
 from finalise.checks import FinalisationError
-from main import run_end_to_end_pipeline
+#from main import run_end_to_end_pipeline
 
 
 def test_end_to_end_blocked_by_open_query():
