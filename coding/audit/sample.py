@@ -137,6 +137,7 @@ def create_audit_encounter(
 
     validate_drg_weight(initial_weight)
     validate_drg_weight(final_weight)
+    assert initial_weight is not None and final_weight is not None
 
     return AuditEncounter(
         enc_id=enc_id,

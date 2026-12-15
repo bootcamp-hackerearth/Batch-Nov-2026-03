@@ -1,6 +1,6 @@
 import pytest
 
-from suggest.sentences import (
+from coding.suggest.sentences import (
     split_sentences,
     protect_abbreviations,
     restore_abbreviations

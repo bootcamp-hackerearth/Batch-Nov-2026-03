@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from finalise.checks import FinalCode, FinalisationError, finalise_encounter
+from coding.finalise.checks import FinalCode, FinalisationError, finalise_encounter
 
 
 def _encounter(patient_type="inpatient"):

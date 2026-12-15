@@ -10,11 +10,11 @@ DATA_DIR = PROJECT_ROOT / "data"
 if str(CODING_DIR) not in sys.path:
     sys.path.insert(0, str(CODING_DIR))
 
-from reference.load_code_sets import load_icd10
-from suggest.classifier import CodeSuggestionClassifier
-from suggest.evidence import EvidenceProcessor
-from suggest.rules import generate_rule_candidates
-from suggest.sentences import split_sentences
+from coding.reference.load_code_sets import load_icd10
+from coding.suggest.classifier import CodeSuggestionClassifier
+from coding.suggest.evidence import EvidenceProcessor
+from coding.suggest.rules import generate_rule_candidates
+from coding.suggest.sentences import split_sentences
 
 
 @pytest.fixture(scope="module")

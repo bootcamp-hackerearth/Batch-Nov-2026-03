@@ -275,7 +275,7 @@ class EvidenceProcessor:
     ) -> list[dict[str, Any]]:
         """Select the best evidence and generate suggestions."""
         sections = analyze_sentences(sentences) if sentences is not None else {}
-        best_candidates = {}
+        best_candidates: dict[tuple[str, str], dict[str, Any]] = {}
 
         for candidate in candidates:
             if not isinstance(candidate, dict):

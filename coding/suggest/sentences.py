@@ -1,7 +1,7 @@
 import re
 
 try:
-    import pysbd
+    import pysbd  # type: ignore[import-untyped]
 
     segmenter = pysbd.Segmenter(
         language="en",
