@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 from typing import Iterable, Optional
 
-DIR_PATTERN = re.compile(r"^fy(202[567])_(apr|oct)$")
+DIR_PATTERN = re.compile(r"^fy(20\d{2})_(apr|oct)$")
 
 __all__ = [
     "DRGCode",
