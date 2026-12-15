@@ -1,5 +1,5 @@
 import logging
-from coding.grouping.rules import lookup_drg
+from coding.grouping.rules import MSDRGrouper, lookup_drg
 from typing import Callable, Optional
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -126,6 +126,18 @@ def group_encounter(
         drg_version
     )
 
+def extract_all_grouping_codes(enc_id: str, final_codes: list) -> tuple[str, list[str], list[str]]:
+    """Return principal diagnosis, secondary diagnoses, and all procedures."""
+    items = [item for item in final_codes if item.encounter_id == enc_id]
+    diagnoses = [item for item in items if item.code_type == "ICD-10-CM"]
+    principal = [item for item in diagnoses if item.seq == 1]
+    if len(principal) != 1:
+        raise DRGGroupingError("Exactly one principal diagnosis is required.")
+    secondary = [item.code for item in diagnoses if item.seq != 1]
+    procedures = [item.code for item in items if item.code_type == "ICD-10-PCS"]
+    return principal[0].code, secondary, procedures
+
+
 def extract_grouping_codes(
     enc_id: str,
     final_codes: list
@@ -181,19 +193,13 @@ def group_final_codes(
     validate_encounter_status(status)
     validate_patient_type(patient_type)
 
-    diagnosis_code, procedure_code = extract_grouping_codes(
-        enc_id,
-        final_codes
-    )
-
-    return group_encounter(
-        enc_id=enc_id,
-        status=status,
-        discharge_date=discharge_date,
-        patient_type=patient_type,
-        diagnosis_code=diagnosis_code,
-        procedure_code=procedure_code
-    )
+    principal_dx, secondary, procedures = extract_all_grouping_codes(enc_id, final_codes)
+    try:
+        drg_code = MSDRGrouper().group(principal_dx, secondary, procedures, discharge_date)
+    except ValueError as exc:
+        raise DRGGroupingError(str(exc)) from exc
+    period = "OCT" if discharge_date.month >= 10 else "APR"
+    return create_drg_result(enc_id, drg_code, f"FY{get_fiscal_year(discharge_date)}-{period}")
 
 def calculate_initial_drg(
     discharge_date: date,
