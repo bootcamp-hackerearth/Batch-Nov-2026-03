@@ -4,6 +4,7 @@ from sqlalchemy import text
 from config import DATABASE_URL
 from coding.extensions import db, migrate
 from coding import models
+from coding.api.encounters import encounter_bp
 
 
 def create_app():
@@ -25,5 +26,7 @@ def create_app():
             "database": "connected",
             "sprint": 2
         }), 200
+
+    app.register_blueprint(encounter_bp)
 
     return app
