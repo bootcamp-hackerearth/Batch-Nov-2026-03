@@ -8,9 +8,16 @@ from coding.models.encounter import (
     NoteModel,
 )
 
+from coding.models.suggestion import (
+    SuggestionModel,
+    QueryModel,
+)
+
 __all__ = [
     "CodeSetModel",
     "CodeModel",
     "EncounterModel",
     "NoteModel",
+    "SuggestionModel",
+    "QueryModel",
 ]

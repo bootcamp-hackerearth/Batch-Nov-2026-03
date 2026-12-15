@@ -4,10 +4,13 @@ from sqlalchemy import text
 from config import DATABASE_URL
 from coding.extensions import db, migrate
 from coding import models
-from coding.api.encounters import encounter_bp
 
+from coding.api.encounters import encounter_bp
+from coding.api.suggestions import suggestion_bp
+from coding.api.worklist import worklist_bp
 
 def create_app():
+
     app = Flask(__name__)
 
     app.config["SQLALCHEMY_DATABASE_URI"] = DATABASE_URL
@@ -18,6 +21,7 @@ def create_app():
 
     @app.get("/api/v1/health")
     def health():
+
         db.session.execute(text("SELECT 1"))
 
         return jsonify({
@@ -28,5 +32,6 @@ def create_app():
         }), 200
 
     app.register_blueprint(encounter_bp)
-
+    app.register_blueprint(suggestion_bp)
+    app.register_blueprint(worklist_bp)
     return app
