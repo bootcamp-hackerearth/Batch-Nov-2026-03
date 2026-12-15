@@ -3,6 +3,7 @@ from sqlalchemy import text
 
 from config import DATABASE_URL
 from coding.extensions import db, migrate
+from coding import models
 
 
 def create_app():
