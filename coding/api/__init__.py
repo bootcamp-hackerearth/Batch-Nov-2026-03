@@ -6,6 +6,8 @@ from .errors import register_error_handlers
 def create_app(config_object=None):
     app=Flask(__name__)
     app.config.from_object(config_object or DevelopmentConfig)
+    if not app.config.get("TESTING") and not app.config.get("SQLALCHEMY_DATABASE_URI"):
+        raise RuntimeError("DATABASE_URL is required. Set it in .env or the environment.")
     db.init_app(app); migrate.init_app(app,db); cors.init_app(app, origins=app.config.get("CORS_ORIGINS", "*"))
     from . import models  # noqa: F401
     from .blueprints.encounters import bp as encounters
