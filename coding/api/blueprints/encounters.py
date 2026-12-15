@@ -1,0 +1,92 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+from flask import Blueprint, jsonify, request
+from ..extensions import db
+from ..models import EncounterModel, NoteModel
+from coding.finalise.checks import FinalCode
+from ..services.fhir_adapter import FeedError, parse_encounter_feed, to_fhir_document_reference
+bp = Blueprint("encounters", __name__)
+
+def _missing(enc_id):
+    item = db.session.get(EncounterModel, enc_id)
+    return item
+
+@bp.post("/encounters")
+def create_encounter():
+    payload = request.get_json(silent=True)
+    if payload is None: return jsonify(error="Malformed JSON"), 400
+    try: data = parse_encounter_feed(payload)
+    except (FeedError, TypeError, KeyError) as exc: return jsonify(error=str(exc)), 400
+    e = data["encounter"]
+    if e["setting"] not in ("inpatient", "outpatient"): return jsonify(error="Invalid setting"), 400
+    if e["setting"] == "inpatient" and not e.get("discharge_date"): return jsonify(error="Inpatient discharge_date is required"), 422
+    enc = EncounterModel(enc_id=str(uuid4()), patient_ref=e["patient_ref"], setting=e["setting"], admit_date=e.get("admit_date"), discharge_date=e.get("discharge_date"), dos=e["dos"], payer=e["payer"])
+    for item in data["notes"]:
+        if not isinstance(item, dict) or not item.get("text"): return jsonify(error="Each note needs text"), 400
+        try: signed = datetime.fromisoformat(item["signed_at"]) if item.get("signed_at") else datetime.now(timezone.utc)
+        except ValueError: return jsonify(error="Invalid note signed_at"), 400
+        enc.notes.append(NoteModel(note_id=str(uuid4()), author_role=item.get("author_role", "other"), text=item["text"], signed_at=signed))
+    db.session.add(enc); db.session.commit()
+    return jsonify(enc_id=enc.enc_id), 201
+
+@bp.get("/encounters")
+def list_encounters(): return jsonify([e.to_dict() for e in EncounterModel.query.order_by(EncounterModel.dos.desc()).all()])
+
+@bp.get("/encounters/<enc_id>")
+def get_encounter(enc_id):
+    e = _missing(enc_id)
+    if e is None: return jsonify(error="Encounter not found"), 404
+    if request.args.get("format") == "fhir" and e.notes: return jsonify(to_fhir_document_reference(e, e.notes[0]))
+    return jsonify({**e.to_dict(), "notes": [n.to_dict() for n in e.notes]})
+
+@bp.put("/encounters/<enc_id>")
+def update_encounter(enc_id):
+    e = _missing(enc_id)
+    if e is None: return jsonify(error="Encounter not found"), 404
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict): return jsonify(error="JSON object required"), 400
+    for key in ("patient_ref", "payer", "status", "setting"):
+        if key in payload: setattr(e, key, payload[key])
+    for key in ("dos", "admit_date", "discharge_date"):
+        if key in payload:
+            try: setattr(e, key, datetime.fromisoformat(payload[key]).date() if payload[key] else None)
+            except (ValueError, TypeError): return jsonify(error=f"Invalid {key}"), 400
+    db.session.commit(); return jsonify(e.to_dict())
+
+@bp.delete("/encounters/<enc_id>")
+def delete_encounter(enc_id):
+    e = _missing(enc_id)
+    if e is None: return jsonify(error="Encounter not found"), 404
+    db.session.delete(e); db.session.commit(); return "", 204
+
+@bp.post("/encounters/<enc_id>/finalise")
+def finalise(enc_id):
+    from coding.finalise.checks import FinalCode, FinalisationError, validate_finalisation
+    from ..models import SuggestionModel, QueryModel, FinalCodeModel
+    e=_missing(enc_id)
+    if e is None:return jsonify(error="Encounter not found"),404
+    data=request.get_json(silent=True) or {}; items=data.get("final_codes")
+    if not isinstance(items,list):return jsonify(error="final_codes list is required"),400
+    codes=[]
+    for item in items:
+        if not isinstance(item,dict) or not item.get("code") or item.get("type") not in ("dx","px"):return jsonify(error="Invalid final code"),400
+        codes.append(FinalCode(encounter_id=enc_id,code=item["code"],code_type="ICD-10-CM" if item["type"]=="dx" else "ICD-10-PCS",seq=item.get("seq",0),poa=item.get("poa"),is_principal=item.get("seq")==1))
+    try:validate_finalisation(e, SuggestionModel.query.filter_by(enc_id=enc_id).all(), QueryModel.query.filter_by(enc_id=enc_id).all(), codes)
+    except FinalisationError as exc:return jsonify(error=str(exc)),422
+    FinalCodeModel.query.filter_by(enc_id=enc_id).delete()
+    for item in codes: db.session.add(FinalCodeModel(enc_id=enc_id,seq=item.seq,code=item.code,type="dx" if item.code_type=="ICD-10-CM" else "px",poa=item.poa))
+    e.status="final";db.session.commit();return jsonify(status="final")
+
+@bp.post("/encounters/<enc_id>/group")
+def group(enc_id):
+    from datetime import datetime, timezone
+    from ..models import FinalCodeModel, DRGResultModel
+    from coding.grouping.drg import group_final_codes, DRGGroupingError
+    e=_missing(enc_id)
+    if e is None:return jsonify(error="Encounter not found"),404
+    if not e.discharge_date:return jsonify(error="Discharge date required"),422
+    codes=[FinalCode(encounter_id=e.enc_id,code=x.code,code_type="ICD-10-CM" if x.type=="dx" else "ICD-10-PCS",seq=x.seq,poa=x.poa,is_principal=x.seq==1) for x in FinalCodeModel.query.filter_by(enc_id=enc_id).all()]
+    try: result=group_final_codes(enc_id,e.status,e.discharge_date,e.setting,codes)
+    except (DRGGroupingError,ValueError) as exc:return jsonify(error=str(exc)),422
+    db.session.merge(DRGResultModel(enc_id=enc_id,drg_code=result.drg_code,drg_version=result.drg_version,grouped_at=datetime.now(timezone.utc).replace(tzinfo=None)))
+    e.status="grouped";db.session.commit();return jsonify({"status":"grouped","drg_code":result.drg_code,"drg_version":result.drg_version})
