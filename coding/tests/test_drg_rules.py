@@ -185,3 +185,14 @@ def test_different_encounter():
         extract_grouping_codes(
             "ENC002", make_final_codes()
         )
+
+def test_t05_20_known_drg_cases():
+    import csv
+    from pathlib import Path
+    from datetime import date
+    from coding.grouping.rules import lookup_drg
+    with Path("data/drg_cases.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    assert len(rows) == 20
+    for row in rows:
+        assert lookup_drg(row["principal_dx"], row["procedure"], date.fromisoformat(row["discharge_date"])) == row["expected_drg"]
