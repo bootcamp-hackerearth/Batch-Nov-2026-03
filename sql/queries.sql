@@ -1,0 +1,10 @@
+USE coding_db;
+INSERT INTO encounter(enc_id,patient_ref,setting,dos,payer,status) VALUES(UUID(),'Patient/demo','outpatient',CURRENT_DATE,'demo','open');
+SELECT * FROM encounter;
+UPDATE encounter SET status='coded' WHERE patient_ref='Patient/demo';
+DELETE FROM encounter WHERE patient_ref='Patient/demo';
+START TRANSACTION;
+SAVEPOINT before_update;
+UPDATE encounter SET status='open' WHERE status='final';
+ROLLBACK TO SAVEPOINT before_update;
+ROLLBACK;
