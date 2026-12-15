@@ -1,5 +1,7 @@
 """SQLAlchemy models for the eight Sprint 2 entities."""
 from .extensions import db
+from sqlalchemy import CheckConstraint
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 
 class CodeSetModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "code_set"
@@ -8,6 +10,7 @@ class CodeSetModel(db.Model):  # type: ignore[name-defined]
     version = db.Column(db.String(32), nullable=False)
     effective_from = db.Column(db.Date, nullable=False)
     effective_to = db.Column(db.Date, nullable=False)
+    __table_args__ = (CheckConstraint("system IN ('ICD10CM','ICD10PCS','DRG')"), CheckConstraint("effective_from <= effective_to"))
     codes = db.relationship("CodeModel", back_populates="code_set", cascade="all, delete-orphan")
     def to_dict(self): return {"code_set_id": self.code_set_id, "system": self.system, "version": self.version, "effective_from": self.effective_from.isoformat(), "effective_to": self.effective_to.isoformat()}
 
@@ -29,7 +32,8 @@ class EncounterModel(db.Model):  # type: ignore[name-defined]
     discharge_date = db.Column(db.Date)
     dos = db.Column(db.Date, nullable=False)
     payer = db.Column(db.String(128), nullable=False)
-    status = db.Column(db.String(16), nullable=False, default="open")
+    status = db.Column(db.String(16), nullable=False, default="open", server_default="open")
+    __table_args__ = (CheckConstraint("setting IN ('inpatient','outpatient')"), CheckConstraint("status IN ('open','suggested','queried','coded','final','grouped')"))
     notes = db.relationship("NoteModel", back_populates="encounter", cascade="all, delete-orphan")
     suggestions = db.relationship("SuggestionModel", back_populates="encounter", cascade="all, delete-orphan")
     queries = db.relationship("QueryModel", back_populates="encounter", cascade="all, delete-orphan")
@@ -42,8 +46,9 @@ class NoteModel(db.Model):  # type: ignore[name-defined]
     note_id = db.Column(db.String(36), primary_key=True)
     enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
     author_role = db.Column(db.String(16), nullable=False)
-    text = db.Column(db.Text, nullable=False)
+    text = db.Column(MEDIUMTEXT().with_variant(db.Text, "sqlite"), nullable=False)
     signed_at = db.Column(db.DateTime, nullable=False)
+    __table_args__ = (CheckConstraint("author_role IN ('physician','nurse','other')"),)
     encounter = db.relationship("EncounterModel", back_populates="notes")
     suggestions = db.relationship("SuggestionModel", back_populates="evidence_note")
     def to_dict(self): return {"note_id": self.note_id, "enc_id": self.enc_id, "author_role": self.author_role, "text": self.text, "signed_at": self.signed_at.isoformat()}
@@ -60,7 +65,12 @@ class SuggestionModel(db.Model):  # type: ignore[name-defined]
     evidence_sentence_no = db.Column(db.Integer, nullable=False)
     evidence_text = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(16), nullable=False, default="pending")
-    __table_args__ = (db.ForeignKeyConstraint(["code_set_id", "code"], ["code.code_set_id", "code.code"]),)
+    __table_args__ = (
+        db.ForeignKeyConstraint(["code_set_id", "code"], ["code.code_set_id", "code.code"]),
+        CheckConstraint("type IN ('dx','px')"), CheckConstraint("confidence >= 0 AND confidence <= 1"),
+        CheckConstraint("evidence_sentence_no >= 1"),
+        CheckConstraint("status IN ('pending','accepted','rejected','queried')"),
+    )
     encounter = db.relationship("EncounterModel", back_populates="suggestions")
     evidence_note = db.relationship("NoteModel", back_populates="suggestions")
     def to_dict(self): return {"sugg_id": self.sugg_id, "enc_id": self.enc_id, "code": self.code, "code_set_id": self.code_set_id, "type": self.type, "confidence": float(self.confidence), "evidence_note_id": self.evidence_note_id, "evidence_sentence_no": self.evidence_sentence_no, "evidence_text": self.evidence_text, "status": self.status}
@@ -72,9 +82,10 @@ class QueryModel(db.Model):  # type: ignore[name-defined]
     question = db.Column(db.Text, nullable=False)
     options = db.Column(db.JSON, nullable=False)
     response = db.Column(db.Text)
-    status = db.Column(db.String(16), nullable=False, default="open")
+    status = db.Column(db.String(16), nullable=False, default="open", server_default="open")
     created_at = db.Column(db.DateTime, nullable=False)
     due_at = db.Column(db.DateTime, nullable=False)
+    __table_args__ = (CheckConstraint("status IN ('open','answered','escalated','closed')"),)
     encounter = db.relationship("EncounterModel", back_populates="queries")
     def to_dict(self): return {"query_id": self.query_id, "enc_id": self.enc_id, "question": self.question, "options": self.options, "response": self.response, "status": self.status, "created_at": self.created_at.isoformat(), "due_at": self.due_at.isoformat()}
 
@@ -85,6 +96,7 @@ class FinalCodeModel(db.Model):  # type: ignore[name-defined]
     code = db.Column(db.String(16), nullable=False)
     type = db.Column(db.String(4), nullable=False)
     poa = db.Column(db.String(1))
+    __table_args__ = (CheckConstraint("seq >= 1"), CheckConstraint("type IN ('dx','px')"), CheckConstraint("poa IN ('Y','N','U','W') OR poa IS NULL"))
     encounter = db.relationship("EncounterModel", back_populates="final_codes")
     def to_dict(self): return {"enc_id": self.enc_id, "seq": self.seq, "code": self.code, "type": self.type, "poa": self.poa}
 
