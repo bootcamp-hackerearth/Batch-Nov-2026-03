@@ -1,71 +1,35 @@
 # Medical Coding (HC-CP-03)
 
-A Python project for processing and managing medical coding tasks.
+## Problem
 
-## Prerequisites
-
-- Python 3.8 or later
-- `pip`
-- Git
+Medical coding teams must turn clinical documentation into accurate, evidence-backed diagnosis and procedure codes. Manual review takes time and can lead to inconsistent code selection, missed documentation queries, and incorrect DRG grouping. This application supports a traceable workflow from clinical notes to coder review and final codes.
 
 ## Setup
 
-Clone the repository:
+Use Python 3.10 or later. Create a virtual environment, install `requirements.txt`, copy `.env.example` to `.env`, and configure the MySQL connection. Create the database with `mysql < sql/schema.sql`.
 
-```bash
-git clone https://github.com/bootcamp-hackerearth/Batch-Nov-2026-03.git
-cd Batch-Nov-2026-03
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
+.venv/bin/flask --app wsgi:app db upgrade
+.venv/bin/flask --app wsgi:app run
 ```
 
-Create and activate a virtual environment:
+## Reference code sets
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
+Download and validate CMS files with:
+
+```sh
+.venv/bin/python -m scripts.download_code_sets --system all --year 2026 --period oct
 ```
 
-On Windows:
+Use `--url` to provide a release archive directly. The downloader stores data under `data/` and parses each file after download.
 
-```bash
-python -m venv venv
-venv\Scripts\activate
-```
+## Design decisions
 
-Install the required dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Running the Project
-
-Start the application with:
-
-```bash
-python main.py
-```
-
-## Command-Line Arguments
-
-Use the built-in help option to view the arguments supported by `main.py`:
-
-```bash
-python main.py --help
-```
-
-The script accepts the following arguments:
-
-| Argument | Description |
-|---|---|
-| `-h`, `--help` | Display command-line help and exit. |
-| `--data-dir DATA_DIR` | Path to reference data directory (default: data) |
-| `--encounter ENCOUNTER` | Optional encounter UUID or patient_ref (e.g., Patient/PAT-2025-1001) |
-| `--interactive` | Prompt interactively to answer clinician queries |
-| `--audit-pct AUDIT_PCT` | Upcoding audit sample percentage (default 10) |
-| `--seed SEED` | Random seed for reproducible audit sampling (default: 42)
-
-## Key Design Decisions
-
-- **Suggestion method:** Rules are used for this sprint. Future sprints may adopt a hybrid rules and text-model approach.
-- **Confidence threshold:** The auto-suggestion versus manual-review threshold is `0.80`.
-- **Licensed codes:** CPT is omitted because its licensed code set is not provided.
+- Rule-based suggestions provide explainable code candidates with note and sentence evidence.
+- A confidence threshold of `0.80` sends candidates to the coder worklist. Lower confidence creates a documentation query.
+- The application uses ICD-10-CM, ICD-10-PCS, and MS-DRG reference data. It does not include CPT because the licensed data is not available.
+- A clinician query is due after 48 hours. Finalisation checks unresolved queries, principal diagnosis sequencing, and inpatient POA indicators.
+- FHIR R4 DocumentReference feeds and direct encounter JSON use the same encounter workflow.
