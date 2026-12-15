@@ -1,0 +1,28 @@
+from flask import Flask, jsonify
+from sqlalchemy import text
+
+from config import DATABASE_URL
+from coding.extensions import db, migrate
+
+
+def create_app():
+    app = Flask(__name__)
+
+    app.config["SQLALCHEMY_DATABASE_URI"] = DATABASE_URL
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    @app.get("/api/v1/health")
+    def health():
+        db.session.execute(text("SELECT 1"))
+
+        return jsonify({
+            "status": "healthy",
+            "application": "Medical Coding",
+            "database": "connected",
+            "sprint": 2
+        }), 200
+
+    return app
