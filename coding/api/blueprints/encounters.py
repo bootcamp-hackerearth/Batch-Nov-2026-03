@@ -71,7 +71,15 @@ def finalise(enc_id):
     for item in items:
         if not isinstance(item,dict) or not item.get("code") or item.get("type") not in ("dx","px"):return jsonify(error="Invalid final code"),400
         codes.append(FinalCode(encounter_id=enc_id,code=item["code"],code_type="ICD-10-CM" if item["type"]=="dx" else "ICD-10-PCS",seq=item.get("seq",0),poa=item.get("poa"),is_principal=item.get("seq")==1))
-    try:validate_finalisation(e, SuggestionModel.query.filter_by(enc_id=enc_id).all(), QueryModel.query.filter_by(enc_id=enc_id).all(), codes)
+    from ..models import CodeModel, CodeSetModel
+    def valid(code, dos):
+        return CodeModel.query.join(CodeSetModel).filter(
+            CodeModel.code == code,
+            CodeModel.billable.is_(True),
+            CodeSetModel.effective_from <= dos,
+            CodeSetModel.effective_to >= dos,
+        ).first() is not None
+    try:validate_finalisation(e, SuggestionModel.query.filter_by(enc_id=enc_id).all(), QueryModel.query.filter_by(enc_id=enc_id).all(), codes, code_validator=valid)
     except FinalisationError as exc:return jsonify(error=str(exc)),422
     FinalCodeModel.query.filter_by(enc_id=enc_id).delete()
     for item in codes: db.session.add(FinalCodeModel(enc_id=enc_id,seq=item.seq,code=item.code,type="dx" if item.code_type=="ICD-10-CM" else "px",poa=item.poa))
