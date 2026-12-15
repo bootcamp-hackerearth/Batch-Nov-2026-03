@@ -1,0 +1,98 @@
+"""SQLAlchemy models for the eight Sprint 2 entities."""
+from .extensions import db
+
+class CodeSetModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "code_set"
+    code_set_id = db.Column(db.String(32), primary_key=True)
+    system = db.Column(db.String(16), nullable=False)
+    version = db.Column(db.String(32), nullable=False)
+    effective_from = db.Column(db.Date, nullable=False)
+    effective_to = db.Column(db.Date, nullable=False)
+    codes = db.relationship("CodeModel", back_populates="code_set", cascade="all, delete-orphan")
+    def to_dict(self): return {"code_set_id": self.code_set_id, "system": self.system, "version": self.version, "effective_from": self.effective_from.isoformat(), "effective_to": self.effective_to.isoformat()}
+
+class CodeModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "code"
+    code_set_id = db.Column(db.String(32), db.ForeignKey("code_set.code_set_id", ondelete="CASCADE"), primary_key=True)
+    code = db.Column(db.String(16), primary_key=True)
+    description = db.Column(db.String(512), nullable=False)
+    billable = db.Column(db.Boolean, nullable=False)
+    code_set = db.relationship("CodeSetModel", back_populates="codes")
+    def to_dict(self): return {"code_set_id": self.code_set_id, "code": self.code, "description": self.description, "billable": self.billable}
+
+class EncounterModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "encounter"
+    enc_id = db.Column(db.String(36), primary_key=True)
+    patient_ref = db.Column(db.String(128), nullable=False)
+    setting = db.Column(db.String(16), nullable=False)
+    admit_date = db.Column(db.Date)
+    discharge_date = db.Column(db.Date)
+    dos = db.Column(db.Date, nullable=False)
+    payer = db.Column(db.String(128), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="open")
+    notes = db.relationship("NoteModel", back_populates="encounter", cascade="all, delete-orphan")
+    suggestions = db.relationship("SuggestionModel", back_populates="encounter", cascade="all, delete-orphan")
+    queries = db.relationship("QueryModel", back_populates="encounter", cascade="all, delete-orphan")
+    final_codes = db.relationship("FinalCodeModel", back_populates="encounter", cascade="all, delete-orphan")
+    drg_result = db.relationship("DRGResultModel", back_populates="encounter", cascade="all, delete-orphan", uselist=False)
+    def to_dict(self): return {"enc_id": self.enc_id, "patient_ref": self.patient_ref, "setting": self.setting, "admit_date": self.admit_date.isoformat() if self.admit_date else None, "discharge_date": self.discharge_date.isoformat() if self.discharge_date else None, "dos": self.dos.isoformat(), "payer": self.payer, "status": self.status}
+
+class NoteModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "note"
+    note_id = db.Column(db.String(36), primary_key=True)
+    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
+    author_role = db.Column(db.String(16), nullable=False)
+    text = db.Column(db.Text, nullable=False)
+    signed_at = db.Column(db.DateTime, nullable=False)
+    encounter = db.relationship("EncounterModel", back_populates="notes")
+    suggestions = db.relationship("SuggestionModel", back_populates="evidence_note")
+    def to_dict(self): return {"note_id": self.note_id, "enc_id": self.enc_id, "author_role": self.author_role, "text": self.text, "signed_at": self.signed_at.isoformat()}
+
+class SuggestionModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "suggestion"
+    sugg_id = db.Column(db.String(36), primary_key=True)
+    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
+    code = db.Column(db.String(16), nullable=False)
+    code_set_id = db.Column(db.String(32), db.ForeignKey("code_set.code_set_id"), nullable=False)
+    type = db.Column(db.String(4), nullable=False)
+    confidence = db.Column(db.Numeric(4,3), nullable=False)
+    evidence_note_id = db.Column(db.String(36), db.ForeignKey("note.note_id", ondelete="CASCADE"), nullable=False)
+    evidence_sentence_no = db.Column(db.Integer, nullable=False)
+    evidence_text = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="pending")
+    __table_args__ = (db.ForeignKeyConstraint(["code_set_id", "code"], ["code.code_set_id", "code.code"]),)
+    encounter = db.relationship("EncounterModel", back_populates="suggestions")
+    evidence_note = db.relationship("NoteModel", back_populates="suggestions")
+    def to_dict(self): return {"sugg_id": self.sugg_id, "enc_id": self.enc_id, "code": self.code, "code_set_id": self.code_set_id, "type": self.type, "confidence": float(self.confidence), "evidence_note_id": self.evidence_note_id, "evidence_sentence_no": self.evidence_sentence_no, "evidence_text": self.evidence_text, "status": self.status}
+
+class QueryModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "query"
+    query_id = db.Column(db.String(36), primary_key=True)
+    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
+    question = db.Column(db.Text, nullable=False)
+    options = db.Column(db.JSON, nullable=False)
+    response = db.Column(db.Text)
+    status = db.Column(db.String(16), nullable=False, default="open")
+    created_at = db.Column(db.DateTime, nullable=False)
+    due_at = db.Column(db.DateTime, nullable=False)
+    encounter = db.relationship("EncounterModel", back_populates="queries")
+    def to_dict(self): return {"query_id": self.query_id, "enc_id": self.enc_id, "question": self.question, "options": self.options, "response": self.response, "status": self.status, "created_at": self.created_at.isoformat(), "due_at": self.due_at.isoformat()}
+
+class FinalCodeModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "final_code"
+    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), primary_key=True)
+    seq = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(16), nullable=False)
+    type = db.Column(db.String(4), nullable=False)
+    poa = db.Column(db.String(1))
+    encounter = db.relationship("EncounterModel", back_populates="final_codes")
+    def to_dict(self): return {"enc_id": self.enc_id, "seq": self.seq, "code": self.code, "type": self.type, "poa": self.poa}
+
+class DRGResultModel(db.Model):  # type: ignore[name-defined]
+    __tablename__ = "drg_result"
+    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), primary_key=True)
+    drg_code = db.Column(db.String(8), nullable=False)
+    drg_version = db.Column(db.String(32), nullable=False)
+    grouped_at = db.Column(db.DateTime, nullable=False)
+    encounter = db.relationship("EncounterModel", back_populates="drg_result")
+    def to_dict(self): return {"enc_id": self.enc_id, "drg_code": self.drg_code, "drg_version": self.drg_version, "grouped_at": self.grouped_at.isoformat()}
