@@ -6,13 +6,26 @@ Medical coding teams must turn clinical documentation into accurate, evidence-ba
 
 ## Setup
 
-Use Python 3.10 or later. Create a virtual environment, install `requirements.txt`, copy `.env.example` to `.env`, and configure the MySQL connection. Create the database with `mysql < sql/schema.sql`.
+Use Python 3.10 or later. Create a virtual environment, install `requirements.txt`, copy `.env.example` to `.env`, and set a URL-encoded password for your project-scoped MySQL user in `DATABASE_URL`. Keep the real password in `.env`; do not commit it.
+
+As a MySQL administrator, create the project database and user. Replace the password placeholder with a strong password:
+
+```sql
+CREATE DATABASE IF NOT EXISTS coding_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'coding_app'@'localhost' IDENTIFIED BY 'REPLACE_WITH_A_STRONG_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+  ON coding_db.* TO 'coding_app'@'localhost';
+SHOW GRANTS FOR 'coding_app'@'localhost';
+```
+
+The privileges are scoped to `coding_db.*`. Use migrations below to create tables; do not also run `sql/schema.sql`, which is a separate manual-bootstrap path.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
 .venv/bin/flask --app wsgi:app db upgrade
+.venv/bin/flask --app wsgi:app seed-codes
 .venv/bin/flask --app wsgi:app run
 ```
 
