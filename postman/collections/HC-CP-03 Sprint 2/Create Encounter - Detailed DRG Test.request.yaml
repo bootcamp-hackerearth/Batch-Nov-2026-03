@@ -1,0 +1,34 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"patient_ref\": \"PAT004\",\r
+
+    \    \"setting\": \"inpatient\",\r
+
+    \    \"admit_date\": \"2025-05-10\",\r
+
+    \    \"discharge_date\": \"2025-05-15\",\r
+
+    \    \"dos\": \"2025-05-15\",\r
+
+    \    \"payer\": \"Test Insurance\",\r
+
+    \    \"notes\": [\r
+
+    \        {\r
+
+    \            \"author_role\": \"physician\",\r
+
+    \            \"text\": \"Diagnosis: Acute appendicitis with localized peritonitis, without perforation or gangrene.\\nProcedure: Resection of Appendix, Percutaneous Endoscopic Approach.\"\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+order: 13000

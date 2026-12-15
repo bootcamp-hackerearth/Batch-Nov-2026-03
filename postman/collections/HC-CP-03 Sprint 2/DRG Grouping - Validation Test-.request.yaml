@@ -1,0 +1,6 @@
+$kind: http-request
+name: DRG Grouping - Validation Test.
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters/0062b4e9-28f0-46fc-84eb-7c4a55f51f07/group
+method: POST
+order: 10000

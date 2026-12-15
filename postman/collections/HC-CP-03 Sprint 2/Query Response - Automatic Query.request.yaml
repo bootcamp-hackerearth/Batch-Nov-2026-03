@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/queries/5cfd90d0-3023-4986-9d4a-48596cee1832/response
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"response\": \"J189\",\r
+
+    \    \"clinician_id\": \"CLINICIAN001\"\r
+
+    }"
+order: 19000

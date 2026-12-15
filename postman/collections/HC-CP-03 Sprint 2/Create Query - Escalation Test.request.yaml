@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters/30f5b2c1-e2ae-4529-9f85-d91f0faf1be1/queries
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"question\": \"Please confirm the diagnosis for escalation testing.\",\r
+
+    \    \"options\": [\r
+
+    \        \"Acute appendicitis\",\r
+
+    \        \"Clinically undetermined\"\r
+
+    \    ]\r
+
+    }"
+order: 25000

@@ -1,0 +1,24 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters/655f67c5-0b28-4154-bb91-e4e51fa3de42/finalise
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"codes\": [\r
+
+    \        {\r
+
+    \            \"code\": \"J189\",\r
+
+    \            \"type\": \"dx\",\r
+
+    \            \"poa\": \"Y\"\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+order: 9000

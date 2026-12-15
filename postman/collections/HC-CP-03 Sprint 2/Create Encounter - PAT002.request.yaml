@@ -1,0 +1,34 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"patient_ref\": \"PAT002\",\r
+
+    \    \"setting\": \"inpatient\",\r
+
+    \    \"admit_date\": \"2026-01-10\",\r
+
+    \    \"discharge_date\": \"2026-01-15\",\r
+
+    \    \"dos\": \"2026-01-15\",\r
+
+    \    \"payer\": \"Test Insurance\",\r
+
+    \    \"notes\": [\r
+
+    \        {\r
+
+    \            \"author_role\": \"physician\",\r
+
+    \            \"text\": \"Diagnosis: Pneumonia, unspecified organism.\"\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+order: 6000

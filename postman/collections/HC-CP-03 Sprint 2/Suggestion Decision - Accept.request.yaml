@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/suggestions/de4b8399-a2f9-42bf-9b55-d31fe669ddfb/decision
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"decision\": \"accept\",\r
+
+    \    \"coder_id\": \"CODER001\"\r
+
+    }"
+order: 8000

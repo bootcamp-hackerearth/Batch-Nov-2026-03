@@ -1,0 +1,35 @@
+$kind: http-request
+name: Create Encounter - DRG Test.
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"patient_ref\": \"PAT003\",\r
+
+    \    \"setting\": \"inpatient\",\r
+
+    \    \"admit_date\": \"2025-05-10\",\r
+
+    \    \"discharge_date\": \"2025-05-15\",\r
+
+    \    \"dos\": \"2025-05-15\",\r
+
+    \    \"payer\": \"Test Insurance\",\r
+
+    \    \"notes\": [\r
+
+    \        {\r
+
+    \            \"author_role\": \"physician\",\r
+
+    \            \"text\": \"Diagnosis: Acute appendicitis. Procedure: Laparoscopic appendectomy.\"\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+order: 11000
