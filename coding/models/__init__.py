@@ -17,6 +17,13 @@ from coding.models.final_code import (
     FinalCodeModel,
 )
 
+from coding.models.drg import (
+    DRGCodeSetModel,
+    DRGCodeModel,
+    DRGRuleModel,
+    DRGResultModel,
+)
+
 __all__ = [
     "CodeSetModel",
     "CodeModel",
@@ -25,4 +32,8 @@ __all__ = [
     "SuggestionModel",
     "QueryModel",
     "FinalCodeModel",
+    "DRGCodeSetModel",
+    "DRGCodeModel",
+    "DRGRuleModel",
+    "DRGResultModel",
 ]
