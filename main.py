@@ -72,6 +72,7 @@ class HardcodedSuggestion:
     sugg_id: str
     enc_id: str
     code: str
+    code_set_id: str
     code_type: str  # "ICD-10-CM" or "ICD-10-PCS"
     confidence: float
     evidence_note_id: str
@@ -472,6 +473,7 @@ def generate_encounter_suggestions(
                 sugg_id=str(item["sugg_id"]),
                 enc_id=str(item["enc_id"]),
                 code=str(item["code"]),
+                code_set_id=str(item["code_set_id"]),
                 code_type=code_type,
                 confidence=float(item["confidence"]),
                 evidence_note_id=str(item["evidence_note_id"]),
