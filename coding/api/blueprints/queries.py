@@ -8,15 +8,20 @@ bp = Blueprint("queries", __name__)
 def add_query(enc_id):
     e = db.session.get(EncounterModel, enc_id)
     if e is None: return jsonify(error="Encounter not found"), 404
-    d=request.get_json(silent=True) or {}; opts=d.get("options")
-    if not isinstance(opts,list) or len(opts)<2: return jsonify(error="At least two options are required"),422
+    d=request.get_json(silent=True)
+    if not isinstance(d, dict): return jsonify(error="JSON object required"),400
+    opts=d.get("options")
+    if not isinstance(opts,list) or any(not isinstance(option,str) or not option.strip() for option in opts): return jsonify(error="options must be a list of strings"),400
+    if len(opts)<2: return jsonify(error="At least two options are required"),422
+    if not isinstance(d.get("question"), str) or not d["question"].strip(): return jsonify(error="question is required"),400
     now=datetime.now(timezone.utc).replace(tzinfo=None); q=QueryModel(query_id=str(uuid4()),enc_id=enc_id,question=d.get("question", ""),options=list(dict.fromkeys(opts+["other","clinically undetermined"])),created_at=now,due_at=now+timedelta(hours=48),status="open")
     db.session.add(q); e.status="queried"; db.session.commit(); return jsonify(q.to_dict()),201
 @bp.post("/queries/<query_id>/response")
 def respond(query_id):
     q=db.session.get(QueryModel,query_id)
     if q is None:return jsonify(error="Query not found"),404
-    d=request.get_json(silent=True) or {}
+    d=request.get_json(silent=True)
+    if not isinstance(d,dict):return jsonify(error="JSON object required"),400
     if q.status=="closed":return jsonify(error="Query is closed"),409
     if d.get("response") not in q.options:return jsonify(error="Response must match an option"),422
     q.response=d["response"];q.status="answered";db.session.commit();return jsonify(q.to_dict())
