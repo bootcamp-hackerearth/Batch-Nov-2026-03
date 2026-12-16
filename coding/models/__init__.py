@@ -13,6 +13,10 @@ from coding.models.suggestion import (
     QueryModel,
 )
 
+from coding.models.final_code import (
+    FinalCodeModel,
+)
+
 __all__ = [
     "CodeSetModel",
     "CodeModel",
@@ -20,4 +24,5 @@ __all__ = [
     "NoteModel",
     "SuggestionModel",
     "QueryModel",
+    "FinalCodeModel",
 ]

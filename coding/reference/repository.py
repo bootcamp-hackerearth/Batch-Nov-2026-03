@@ -78,3 +78,41 @@ def find_related_codes(code_set_id, code, limit=3):
             CodeModel.code
         ).limit(limit)
     ).scalars().all()
+
+def find_valid_code_by_date(code, code_type, dos):
+    """Retrieve a billable code valid for the given type and date."""
+
+    type_mapping = {
+        "dx": "ICD10CM",
+        "px": "ICD10PCS",
+    }
+
+    system = type_mapping.get(code_type)
+
+    if system is None or dos is None:
+        return None
+
+    if not isinstance(code, str) or not code.strip():
+        return None
+
+    normalized_code = code.strip().replace(".", "").upper()
+
+    return db.session.execute(
+        db.select(CodeModel)
+        .join(
+            CodeSetModel,
+            CodeModel.code_set_id == CodeSetModel.code_set_id
+        )
+        .where(
+            CodeModel.code == normalized_code,
+            CodeModel.billable.is_(True),
+            CodeSetModel.system == system,
+            CodeSetModel.effective_from <= dos,
+            CodeSetModel.effective_to >= dos
+        )
+        .order_by(
+            CodeSetModel.effective_from.desc(),
+            CodeSetModel.code_set_id.asc()
+        )
+        .limit(1)
+    ).scalar_one_or_none()
