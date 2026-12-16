@@ -16,22 +16,16 @@ def import_code_sets():
 
         code_sets = load_icd10(data_dir)
 
-        # Select only ICD-10-CM FY2025 April
-        selected = {
-            code_set_id: code_set
-            for code_set_id, code_set in code_sets.items()
-            if code_set_id == "icd10pcs_fy2027_oct"
-        }
-
-        if not selected:
-            print("FY2025 April CM code set not found.")
+        if not code_sets:
+            print("No ICD code sets found.")
             return
 
-        for code_set_id, code_set in selected.items():
-
+        # Process all available ICD-10 code sets
+        for code_set_id, code_set in code_sets.items():
             print(f"Processing {code_set_id}...", flush=True)
 
             existing = db.session.get(CodeSetModel, code_set_id)
+        
 
             if existing is None:
                 db.session.add(

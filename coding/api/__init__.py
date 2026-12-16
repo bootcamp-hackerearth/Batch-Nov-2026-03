@@ -15,4 +15,7 @@ def create_app():
 
     import coding.api.models
 
+    from coding.api.routes.encounters import encounters_bp
+    app.register_blueprint(encounters_bp)
+
     return app
