@@ -4,7 +4,7 @@ from coding.api.queries import query_bp
 from coding.api.worklist import worklist_bp
 from flask import Flask, jsonify
 from config import DATABASE_URL
-from extensions import db,migrate
+from extensions import db,migrate,cors
 from coding.api.encounters import encounter_bp
 from coding.api.suggestions import suggestion_bp
 import coding.models
@@ -19,6 +19,18 @@ def create_app():
 
     db.init_app(app)
     migrate.init_app(app, db)
+
+    cors.init_app(
+    app,
+    resources={
+        r"/api/.*": {
+            "origins": [
+                "http://localhost:5001",
+                "http://127.0.0.1:5001"
+            ]
+        }
+    }
+)
 
     app.register_blueprint(encounter_bp)
     app.register_blueprint(suggestion_bp)
