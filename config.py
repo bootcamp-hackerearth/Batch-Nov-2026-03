@@ -1,13 +1,32 @@
 import os
-import dotenv
+from dotenv import load_dotenv
 
-dotenv.load_dotenv()
+load_dotenv()
 
-DATABASE_URL = os.environ.get('DATABASE_FILE', 'postgresql://localhost/coding')
+DATABASE_URL = (
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("DATABASE_FILE")
+    or "mysql+pymysql://root:<YOUR_PASSWORD>@localhost:3306/medical_coding"
+)
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
+SQLALCHEMY_DATABASE_URI = DATABASE_URL
+SQLALCHEMY_TRACK_MODIFICATIONS = False
+
 CONFIDENCE_THRESHOLD = 0.80
 QUERY_DUE_HOURS = 48
 AUDIT_SAMPLE_PCT = 10
 FISCAL_YEAR_START_MONTH = 10
 RANDOM_SEED = 42
 
-print(DATABASE_URL)
+
+class Config:
+    """Flask application configuration loaded from environment variables."""
+
+    SECRET_KEY = SECRET_KEY
+    SQLALCHEMY_DATABASE_URI = SQLALCHEMY_DATABASE_URI
+    SQLALCHEMY_TRACK_MODIFICATIONS = SQLALCHEMY_TRACK_MODIFICATIONS
+    CONFIDENCE_THRESHOLD = CONFIDENCE_THRESHOLD
+    QUERY_DUE_HOURS = QUERY_DUE_HOURS
+    AUDIT_SAMPLE_PCT = AUDIT_SAMPLE_PCT
+    FISCAL_YEAR_START_MONTH = FISCAL_YEAR_START_MONTH
+    RANDOM_SEED = RANDOM_SEED
