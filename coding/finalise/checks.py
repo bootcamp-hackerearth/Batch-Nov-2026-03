@@ -64,7 +64,7 @@ def validate_finalisation(
     for suggestion in suggestions:
         s_enc_id = _get_field(suggestion, "enc_id", "encounter_id")
         s_status = _get_field(suggestion, "status")
-        if s_enc_id == enc_id and s_status == "pending":
+        if s_enc_id == enc_id and s_status in ("pending", "queried"):
             raise FinalisationError(
                 f"Encounter '{enc_id}' still has a pending suggestion awaiting coder review."
             )
@@ -119,7 +119,8 @@ def validate_finalisation(
         )
 
     # 7. For inpatient encounters, every diagnosis must have a valid POA indicator (R-06 / T-07)
-    if encounter.patient_type.lower() == "inpatient":
+    patient_type = _get_field(encounter, "patient_type", "setting")
+    if isinstance(patient_type, str) and patient_type.lower() == "inpatient":
         for dx in diagnoses:
             if dx.poa not in VALID_POA:
                 raise FinalisationError(
