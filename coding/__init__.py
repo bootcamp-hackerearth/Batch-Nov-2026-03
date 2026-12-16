@@ -9,12 +9,16 @@ from coding.api.encounters import encounter_bp
 from coding.api.suggestions import suggestion_bp
 from coding.api.worklist import worklist_bp
 
-def create_app():
+
+def create_app(test_config=None):
 
     app = Flask(__name__)
 
     app.config["SQLALCHEMY_DATABASE_URI"] = DATABASE_URL
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+    if test_config is not None:
+        app.config.update(test_config)
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -34,4 +38,5 @@ def create_app():
     app.register_blueprint(encounter_bp)
     app.register_blueprint(suggestion_bp)
     app.register_blueprint(worklist_bp)
+
     return app
