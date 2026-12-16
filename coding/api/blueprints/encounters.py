@@ -22,7 +22,8 @@ def create_encounter():
     if e["setting"] == "inpatient" and not e.get("discharge_date"): return jsonify(error="Inpatient discharge_date is required"), 422
     enc = EncounterModel(enc_id=str(uuid4()), patient_ref=e["patient_ref"], setting=e["setting"], admit_date=e.get("admit_date"), discharge_date=e.get("discharge_date"), dos=e["dos"], payer=e["payer"])
     for item in data["notes"]:
-        if not isinstance(item, dict) or not item.get("text"): return jsonify(error="Each note needs text"), 400
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip(): return jsonify(error="Each note needs non-empty text"), 400
+        if item.get("author_role", "other") not in ("physician", "nurse", "other"): return jsonify(error="Invalid note author_role"), 400
         try: signed = datetime.fromisoformat(item["signed_at"]) if item.get("signed_at") else datetime.now(timezone.utc)
         except ValueError: return jsonify(error="Invalid note signed_at"), 400
         enc.notes.append(NoteModel(note_id=str(uuid4()), author_role=item.get("author_role", "other"), text=item["text"], signed_at=signed))
@@ -45,6 +46,10 @@ def update_encounter(enc_id):
     if e is None: return jsonify(error="Encounter not found"), 404
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict): return jsonify(error="JSON object required"), 400
+    if "setting" in payload and payload["setting"] not in ("inpatient", "outpatient"): return jsonify(error="Invalid setting"), 400
+    if "status" in payload and payload["status"] not in ("open", "suggested", "queried", "coded", "final", "grouped"): return jsonify(error="Invalid status"), 400
+    for key in ("patient_ref", "payer"):
+        if key in payload and (not isinstance(payload[key], str) or not payload[key].strip()): return jsonify(error=f"Invalid {key}"), 400
     for key in ("patient_ref", "payer", "status", "setting"):
         if key in payload: setattr(e, key, payload[key])
     for key in ("dos", "admit_date", "discharge_date"):
@@ -65,7 +70,9 @@ def finalise(enc_id):
     from ..models import SuggestionModel, QueryModel, FinalCodeModel
     e=_missing(enc_id)
     if e is None:return jsonify(error="Encounter not found"),404
-    data=request.get_json(silent=True) or {}; items=data.get("final_codes")
+    data=request.get_json(silent=True)
+    if not isinstance(data, dict): return jsonify(error="JSON object required"),400
+    items=data.get("final_codes")
     if not isinstance(items,list):return jsonify(error="final_codes list is required"),400
     codes=[]
     for item in items:
@@ -79,6 +86,17 @@ def finalise(enc_id):
             CodeSetModel.effective_from <= dos,
             CodeSetModel.effective_to >= dos,
         ).first() is not None
+    for final_code in codes:
+        expected_system = "ICD10CM" if final_code.code_type == "ICD-10-CM" else "ICD10PCS"
+        match = CodeModel.query.join(CodeSetModel).filter(
+            CodeModel.code == final_code.code.replace(".", "").strip().upper(),
+            CodeSetModel.system == expected_system,
+            CodeModel.billable.is_(True),
+            CodeSetModel.effective_from <= e.dos,
+            CodeSetModel.effective_to >= e.dos,
+        ).first()
+        if match is None:
+            return jsonify(error=f"Code '{final_code.code}' is not a billable {expected_system} code valid for date of service"),422
     try:validate_finalisation(e, SuggestionModel.query.filter_by(enc_id=enc_id).all(), QueryModel.query.filter_by(enc_id=enc_id).all(), codes, code_validator=valid)
     except FinalisationError as exc:return jsonify(error=str(exc)),422
     FinalCodeModel.query.filter_by(enc_id=enc_id).delete()

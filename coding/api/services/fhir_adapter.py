@@ -16,19 +16,29 @@ def parse_encounter_feed(payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict): raise FeedError("JSON object required")
     if payload.get("resourceType") == "Bundle":
         entries = payload.get("entry") or []
-        docs = [e.get("resource", {}) for e in entries if e.get("resource", {}).get("resourceType") == "DocumentReference"]
+        if not isinstance(entries, list) or any(not isinstance(entry, dict) for entry in entries):
+            raise FeedError("Bundle entry must be a list of objects")
+        docs = [e.get("resource", {}) for e in entries if isinstance(e.get("resource"), dict) and e["resource"].get("resourceType") == "DocumentReference"]
         if not docs: raise FeedError("Bundle has no DocumentReference")
         payload = docs[0]
     if payload.get("resourceType") == "DocumentReference":
-        subject = (payload.get("subject") or {}).get("reference", "")
+        subject_data = payload.get("subject") or {}
         context = payload.get("context") or {}
+        if not isinstance(subject_data, dict) or not isinstance(context, dict): raise FeedError("DocumentReference subject and context must be objects")
+        subject = subject_data.get("reference", "")
         period = context.get("period") or {}
-        author = (payload.get("author") or [{}])[0]
+        if not isinstance(period, dict): raise FeedError("DocumentReference context.period must be an object")
+        authors = payload.get("author") or [{}]
+        if not isinstance(authors, list) or any(not isinstance(x, dict) for x in authors): raise FeedError("DocumentReference author must be a list of objects")
+        author = authors[0] if authors else {}
         display = author.get("display", "") if isinstance(author, dict) else ""
         role = "physician" if any(x in display.lower() for x in ("physician", "doctor", "md")) else "other"
         pieces = []
-        for content in payload.get("content", []):
+        contents = payload.get("content", [])
+        if not isinstance(contents, list) or any(not isinstance(x, dict) for x in contents): raise FeedError("DocumentReference content must be a list of objects")
+        for content in contents:
             attachment = content.get("attachment", {})
+            if not isinstance(attachment, dict): raise FeedError("DocumentReference attachment must be an object")
             if attachment.get("data"):
                 try: pieces.append(base64.b64decode(attachment["data"], validate=True).decode("utf-8"))
                 except (binascii.Error, UnicodeDecodeError, ValueError) as exc: raise FeedError("Invalid base64 note content") from exc
