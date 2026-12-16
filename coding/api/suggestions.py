@@ -1,4 +1,5 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
+from datetime import datetime, timezone
 from sqlalchemy.exc import SQLAlchemyError
 
 from coding.extensions import db
@@ -226,3 +227,90 @@ def generate_suggestions(enc_id):
     except Exception:
         db.session.rollback()
         raise
+
+
+@suggestion_bp.post("/suggestions/<sugg_id>/decision")
+def decide_suggestion(sugg_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "Valid JSON object required"
+        }), 400
+
+    decision = data.get("decision")
+    coder_id = data.get("coder_id")
+
+    if decision not in ("accept", "reject"):
+        return jsonify({
+            "error": "Decision must be accept or reject"
+        }), 422
+
+    if (
+        not isinstance(coder_id, str)
+        or not coder_id.strip()
+        or len(coder_id.strip()) > 100
+    ):
+        return jsonify({
+            "error": "Valid coder_id is required"
+        }), 422
+
+    try:
+        suggestion = db.session.get(
+            SuggestionModel, sugg_id
+        )
+
+        if suggestion is None:
+            return jsonify({
+                "error": "Suggestion not found"
+            }), 404
+
+        encounter = db.session.execute(
+            db.select(EncounterModel)
+            .where(
+                EncounterModel.enc_id == suggestion.enc_id
+            )
+            .with_for_update()
+        ).scalar_one()
+
+        db.session.refresh(
+            suggestion, with_for_update=True
+        )
+
+        if encounter.status == "final":
+            return jsonify({
+                "error": "Encounter is already finalised"
+            }), 409
+
+        if suggestion.status != "pending":
+            return jsonify({
+                "error": "Suggestion is not pending"
+            }), 409
+
+        suggestion.status = (
+            "accepted"
+            if decision == "accept"
+            else "rejected"
+        )
+
+        suggestion.coder_id = coder_id.strip()
+
+        suggestion.decided_at = datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None)
+
+        status = suggestion.status
+
+        db.session.commit()
+
+        return jsonify({
+            "status": status
+        }), 200
+
+    except SQLAlchemyError:
+        db.session.rollback()
+
+        return jsonify({
+            "error": "Database operation failed"
+        }), 500

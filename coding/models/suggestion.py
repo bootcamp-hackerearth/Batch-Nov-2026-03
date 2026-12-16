@@ -59,7 +59,15 @@ class SuggestionModel(db.Model):
         nullable=False,
         default="pending"
     )
+    coder_id = db.Column(
+        db.String(100),
+        nullable=True
+    )
 
+    decided_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
     encounter = db.relationship("EncounterModel")
     evidence_note = db.relationship("NoteModel")
 
