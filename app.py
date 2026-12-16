@@ -1,7 +1,7 @@
 from coding.api.audit import audit_bp
 from coding.api.grouping import grouping_bp
 from coding.api.finalisation import finalisation_bp
-from coding.api.queries import query_bp
+from coding.api.queries import query_bp, watch_queries
 from coding.api.worklist import worklist_bp
 from flask import Flask, jsonify
 from config import DATABASE_URL
@@ -40,6 +40,7 @@ def create_app():
     app.register_blueprint(finalisation_bp)
     app.register_blueprint(grouping_bp)
     app.register_blueprint(audit_bp)
+    app.cli.command("watch-queries")(watch_queries)
 
     @app.get("/")
     def home():

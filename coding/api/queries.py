@@ -1,3 +1,5 @@
+import time
+import click
 from coding.workflow import update_encounter_status
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
@@ -156,15 +158,14 @@ def close_query(query_id):
         db.session.rollback()
         return jsonify({"error": "Unable to close query"}), 500
 
-@query_bp.post("/queries/escalate")
-def escalate_queries():
+def process_overdue_queries():
     now = datetime.now(timezone.utc).replace(tzinfo=None)
 
     try:
         overdue_queries = Query.query.filter(
             Query.status == "open",
             Query.due_at <= now
-        ).all()
+        ).with_for_update().all()
 
         escalated_ids = []
 
@@ -177,11 +178,40 @@ def escalate_queries():
         for query_id in escalated_ids:
             print(f"Physician advisor notification required: {query_id}")
 
+        return escalated_ids
+
+    except Exception:
+        db.session.rollback()
+        raise
+
+
+@query_bp.post("/queries/escalate")
+def escalate_queries():
+    try:
+        escalated_ids = process_overdue_queries()
+
         return jsonify({
             "escalated_count": len(escalated_ids),
             "query_ids": escalated_ids
         }), 200
 
     except Exception:
-        db.session.rollback()
         return jsonify({"error": "Query escalation failed"}), 500
+
+
+
+def watch_queries():
+    click.echo("Automatic query escalation started")
+
+    while True:
+        try:
+            escalated_ids = process_overdue_queries()
+            click.echo(f"Escalated queries: {len(escalated_ids)}")
+
+        except Exception:
+            click.echo("Unable to process overdue queries")
+
+        finally:
+            db.session.remove()
+
+        time.sleep(60)
