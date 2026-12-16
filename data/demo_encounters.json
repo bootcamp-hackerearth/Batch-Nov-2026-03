@@ -1,0 +1,193 @@
+[
+  {
+    "encounter": {
+      "enc_id": "a3f8c210-4b9e-4d1a-8f3c-102938475601",
+      "patient_ref": "Patient/PAT-2025-1001",
+      "setting": "inpatient",
+      "admit_date": "2025-05-12",
+      "discharge_date": "2025-05-15",
+      "date_of_service": "2025-05-12",
+      "payer": "Medicare Part A",
+      "status": "open"
+    },
+    "notes": [
+      {
+        "note_id": "11a1b2c3-d4e5-4f60-8a7b-102938475611",
+        "author_role": "physician",
+        "text": "DISCHARGE SUMMARY & CARDIAC CATHETERIZATION REPORT: Patient presented with acute chest pain and anterior ST-segment elevations on 12-lead ECG. Final principal diagnosis: ST elevation (STEMI) myocardial infarction involving left anterior descending coronary artery. Emergent coronary angiography demonstrated 99% thrombotic occlusion of the proximal LAD. Procedure performed on 2025-05-12: Dilation of coronary artery, one artery with drug-eluting intraluminal device, percutaneous approach via right radial artery access using a single everolimus drug-eluting stent. TIMI-3 flow restored without cardiogenic shock, heart failure, or major complications. Discharged stable on dual antiplatelet therapy.",
+        "signed_at": "2025-05-15T14:20:00Z"
+      },
+      {
+        "note_id": "11a1b2c3-d4e5-4f60-8a7b-102938475612",
+        "author_role": "nurse",
+        "text": "CCU NURSING PROGRESS NOTE: Post-op day 1 following percutaneous coronary intervention for STEMI involving the left anterior descending coronary artery. Right radial access site hemostatic without hematoma. Telemetry shows normal sinus rhythm, no recurrent angina, and patient tolerating cardiac diet.",
+        "signed_at": "2025-05-13T07:45:00Z"
+      }
+    ],
+    "expected_codes": {
+      "icd10cm": "I2102",
+      "icd10pcs": "027034Z"
+    },
+    "expected_drg": {
+      "ms_drg": "322",
+      "mdc": "05",
+      "type": "SURG",
+      "title": "PERCUTANEOUS CARDIOVASCULAR PROCEDURES WITH INTRALUMINAL DEVICE WITHOUT MCC",
+      "relative_weight": 1.8092,
+      "applicable": true
+    }
+  },
+  {
+    "encounter": {
+      "enc_id": "b7e49d20-8c31-4a6f-9e2b-203948576102",
+      "patient_ref": "Patient/PAT-2025-1002",
+      "setting": "inpatient",
+      "admit_date": "2025-06-03",
+      "discharge_date": "2025-06-05",
+      "date_of_service": "2025-06-03",
+      "payer": "Blue Cross Blue Shield PPO",
+      "status": "open"
+    },
+    "notes": [
+      {
+        "note_id": "22b2c3d4-e5f6-4a71-9b8c-203948576221",
+        "author_role": "physician",
+        "text": "OPERATIVE AND DISCHARGE NOTE: Patient admitted with right lower quadrant rebound tenderness and leukocytosis. Intraoperative findings confirmed acute appendicitis with localized peritonitis, without perforation or gangrene. Standard three-port laparoscopic surgery was performed: resection of appendix, percutaneous endoscopic approach. Mesoappendix and appendiceal base divided cleanly; entire appendix removed intact. Uncomplicated postoperative recovery with return of bowel function prior to discharge.",
+        "signed_at": "2025-06-05T11:10:00Z"
+      },
+      {
+        "note_id": "22b2c3d4-e5f6-4a71-9b8c-203948576222",
+        "author_role": "nurse",
+        "text": "SURGICAL UNIT NURSING NOTE: Patient ambulating independently on postoperative day 1 after laparoscopic resection of appendix for acute appendicitis with localized peritonitis. Three laparoscopic port dressings clean, dry, and intact; afebrile and pain controlled with oral analgesics.",
+        "signed_at": "2025-06-04T08:00:00Z"
+      }
+    ],
+    "expected_codes": {
+      "icd10cm": "K3530",
+      "icd10pcs": "0DTJ4ZZ"
+    },
+    "expected_drg": {
+      "ms_drg": "399",
+      "mdc": "06",
+      "type": "SURG",
+      "title": "APPENDIX PROCEDURES WITHOUT CC/MCC",
+      "relative_weight": 1.1238,
+      "applicable": true
+    }
+  },
+  {
+    "encounter": {
+      "enc_id": "c9d12a54-3f78-4c92-b5a1-304958671203",
+      "patient_ref": "Patient/PAT-2025-1003",
+      "setting": "inpatient",
+      "admit_date": "2025-07-08",
+      "discharge_date": "2025-07-11",
+      "date_of_service": "2025-07-08",
+      "payer": "UnitedHealthcare Commercial",
+      "status": "open"
+    },
+    "notes": [
+      {
+        "note_id": "33c3d4e5-f6a7-4b82-8c9d-304958671331",
+        "author_role": "physician",
+        "text": "ORTHOPEDIC SURGERY OPERATIVE & DISCHARGE REPORT: Diagnosis: Unilateral primary osteoarthritis, right knee, severe tricompartmental degenerative joint disease refractory to conservative therapy. Procedure performed on 2025-07-08: Replacement of right knee joint with synthetic substitute, cemented, open approach. Medial parapatellar arthrotomy performed; femoral, tibial, and patellar components implanted using polymethylmethacrylate bone cement. No intraoperative complications.",
+        "signed_at": "2025-07-11T15:30:00Z"
+      },
+      {
+        "note_id": "33c3d4e5-f6a7-4b82-8c9d-304958671332",
+        "author_role": "other",
+        "text": "PHYSICAL THERAPY & CDI DOCUMENTATION NOTE: Patient completed gait training 150 feet with rolling walker following open right total knee arthroplasty for unilateral primary osteoarthritis of the right knee. CDI query logged and resolved confirming cemented fixation of synthetic substitute prosthesis; encounter held in queried status pending final coding sign-off.",
+        "signed_at": "2025-07-10T16:15:00Z"
+      }
+    ],
+    "expected_codes": {
+      "icd10cm": "M1711",
+      "icd10pcs": "0SRC0J9"
+    },
+    "expected_drg": {
+      "ms_drg": "470",
+      "mdc": "08",
+      "type": "SURG",
+      "title": "MAJOR HIP AND KNEE JOINT REPLACEMENT OR REATTACHMENT OF LOWER EXTREMITY WITHOUT MCC",
+      "relative_weight": 1.8855,
+      "applicable": true
+    }
+  },
+  {
+    "encounter": {
+      "enc_id": "d4e56b78-1a23-4f45-8c67-405968772304",
+      "patient_ref": "Patient/PAT-2025-1004",
+      "setting": "inpatient",
+      "admit_date": "2025-08-18",
+      "discharge_date": "2025-08-21",
+      "date_of_service": "2025-08-18",
+      "payer": "Aetna Medicare Advantage",
+      "status": "open"
+    },
+    "notes": [
+      {
+        "note_id": "44d4e5f6-a7b8-4c93-9d0e-405968772441",
+        "author_role": "physician",
+        "text": "NEUROSURGERY OPERATIVE & DISCHARGE SUMMARY: Patient presented with progressive headache, gait ataxia, and triventricular enlargement on cranial MRI due to aqueductal stenosis. Principal diagnosis: Obstructive hydrocephalus. Procedure performed on 2025-08-18: Bypass cerebral ventricle to peritoneal cavity with synthetic substitute, open approach (right frontal ventriculoperitoneal shunt placement using programmable silicone shunt catheter and valve system). Postoperative head CT confirmed decompressed ventricles and satisfactory catheter tip placement.",
+        "signed_at": "2025-08-21T10:05:00Z"
+      },
+      {
+        "note_id": "44d4e5f6-a7b8-4c93-9d0e-405968772442",
+        "author_role": "nurse",
+        "text": "NEURO ICU NURSING NOTE: GCS 15, pupils equal and reactive to light. Right frontal cranial incision and abdominal peritoneal incision clean and intact following open ventriculoperitoneal shunt bypass from cerebral ventricle to peritoneal cavity for obstructive hydrocephalus.",
+        "signed_at": "2025-08-19T06:30:00Z"
+      }
+    ],
+    "expected_codes": {
+      "icd10cm": "G911",
+      "icd10pcs": "00160J6"
+    },
+    "expected_drg": {
+      "ms_drg": "033",
+      "mdc": "01",
+      "type": "SURG",
+      "title": "VENTRICULAR SHUNT PROCEDURES WITHOUT CC/MCC",
+      "relative_weight": 1.5955,
+      "applicable": true
+    }
+  },
+  {
+    "encounter": {
+      "enc_id": "e8f90c12-6d45-4b89-9a01-506978873405",
+      "patient_ref": "Patient/PAT-2025-1005",
+      "setting": "outpatient",
+      "admit_date": "2025-09-09",
+      "discharge_date": "2025-09-09",
+      "date_of_service": "2025-09-09",
+      "payer": "Cigna Commercial",
+      "status": "open"
+    },
+    "notes": [
+      {
+        "note_id": "55e5f6a7-b8c9-4d04-ae1f-506978873551",
+        "author_role": "physician",
+        "text": "OUTPATIENT BRONCHOSCOPY PROCEDURE NOTE: Indication: 1.4 cm solitary pulmonary nodule identified on chest CT in the apical segment of the right upper lobe. Procedure performed: Flexible fiberoptic bronchoscopy with fluoroscopic-guided transbronchial biopsy \u2014 excision of right upper lung lobe, via natural or artificial opening endoscopic, diagnostic. Three tissue biopsy specimens obtained and sent to surgical pathology. Post-procedure chest radiograph negative for pneumothorax; patient discharged home same day.",
+        "signed_at": "2025-09-09T13:40:00Z"
+      },
+      {
+        "note_id": "55e5f6a7-b8c9-4d04-ae1f-506978873552",
+        "author_role": "other",
+        "text": "PULMONARY ENDOSCOPY & SPECIMEN CHAIN-OF-CUSTODY LOG: Diagnostic endoscopic biopsy tissue from right upper lung lobe labeled and accessioned for solitary pulmonary nodule workup. Patient recovered in outpatient bronchoscopy suite and discharged in stable condition.",
+        "signed_at": "2025-09-09T14:10:00Z"
+      }
+    ],
+    "expected_codes": {
+      "icd10cm": "R911",
+      "icd10pcs": "0BB38ZX"
+    },
+    "expected_drg": {
+      "ms_drg": "206",
+      "mdc": "04",
+      "type": "MED",
+      "title": "OTHER RESPIRATORY SYSTEM DIAGNOSES WITHOUT MCC",
+      "relative_weight": 0.9058,
+      "applicable": false,
+      "note": "Outpatient setting (MS-DRG N/A in billing); 0BB38ZX (transbronchial lung biopsy) is non-O.R., inpatient clinical equivalent shown."
+    }
+  }
+]

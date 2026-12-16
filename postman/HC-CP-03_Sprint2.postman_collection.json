@@ -1,46 +1,454 @@
 {
   "info": {
-    "name": "HC-CP-03 Sprint 2 API",
+    "name": "HC-CP-03 FY2025 April Patient Demo",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Workflow requests for encounter intake, coding, queries, finalisation, grouping, and audit. Run in order and use returned IDs. Requires MySQL migrations, seeded code sets, and valid codes for finalisation."
+    "description": "Direct JSON intake for the five exact POD 3 FY2025 April encounters. Run reset-db --yes --seed-codes first. Finalisation uses expected codes; inpatient grouping should match the PDF DRGs."
   },
   "variable": [
-    {"key": "base", "value": "http://localhost:5000/api/v1"},
-    {"key": "enc_id", "value": ""},
-    {"key": "sugg_id", "value": ""},
-    {"key": "query_id", "value": ""}
+    {
+      "key": "base",
+      "value": "http://localhost:5000/api/v1"
+    },
+    {
+      "key": "enc1_id",
+      "value": ""
+    },
+    {
+      "key": "enc2_id",
+      "value": ""
+    },
+    {
+      "key": "enc3_id",
+      "value": ""
+    },
+    {
+      "key": "enc4_id",
+      "value": ""
+    },
+    {
+      "key": "enc5_id",
+      "value": ""
+    },
+    {
+      "key": "query_id",
+      "value": ""
+    }
   ],
   "item": [
-    {"name": "Health", "request": {"method": "GET", "url": "{{base}}/health"}},
     {
-      "name": "Create encounter (FHIR DocumentReference)",
-      "event": [{"listen": "test", "script": {"exec": ["if (pm.response.code === 201) pm.collectionVariables.set('enc_id', pm.response.json().enc_id);"]}}],
-      "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"resourceType\":\"DocumentReference\",\"status\":\"current\",\"subject\":{\"reference\":\"Patient/demo\"},\"date\":\"2025-06-05T12:00:00Z\",\"context\":{\"period\":{\"start\":\"2025-06-05\",\"end\":\"2025-06-06\"}},\"content\":[{\"attachment\":{\"contentType\":\"text/plain\",\"data\":\"UG5ldW1vbmlhLCB1bnNwZWNpZmllZCBvcmdhbmlzbS4=\"}}]}"}, "url": "{{base}}/encounters"}
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/health"
+      }
     },
-    {"name": "Create encounter (FHIR Bundle)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[{\"resource\":{\"resourceType\":\"DocumentReference\",\"status\":\"current\",\"subject\":{\"reference\":\"Patient/bundle-demo\"},\"date\":\"2025-06-05T12:00:00Z\",\"context\":{\"period\":{\"start\":\"2025-06-05\",\"end\":\"2025-06-06\"}},\"content\":[{\"attachment\":{\"contentType\":\"text/plain\",\"data\":\"UG5ldW1vbmlhLCB1bnNwZWNpZmllZCBvcmdhbmlzbS4=\"}}]}}]}"}, "url": "{{base}}/encounters"}},
-    {"name": "List encounters", "request": {"method": "GET", "url": "{{base}}/encounters"}},
-    {"name": "Read encounter", "request": {"method": "GET", "url": "{{base}}/encounters/{{enc_id}}"}},
-    {"name": "Read encounter as FHIR", "request": {"method": "GET", "url": "{{base}}/encounters/{{enc_id}}?format=fhir"}},
     {
-      "name": "Generate suggestions",
-      "event": [{"listen": "test", "script": {"exec": ["const rows = pm.response.json().suggestions || [];", "if (rows.length) pm.collectionVariables.set('sugg_id', rows[0].sugg_id);"]}}],
-      "request": {"method": "POST", "url": "{{base}}/encounters/{{enc_id}}/suggest"}
+      "name": "Create Patient 1 — Patient/PAT-2025-1001",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"enc1_id\", pm.response.json().enc_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"encounter\": {\n    \"enc_id\": \"a3f8c210-4b9e-4d1a-8f3c-102938475601\",\n    \"patient_ref\": \"Patient/PAT-2025-1001\",\n    \"setting\": \"inpatient\",\n    \"admit_date\": \"2025-05-12\",\n    \"discharge_date\": \"2025-05-15\",\n    \"date_of_service\": \"2025-05-12\",\n    \"payer\": \"Medicare Part A\",\n    \"status\": \"open\"\n  },\n  \"notes\": [\n    {\n      \"note_id\": \"11a1b2c3-d4e5-4f60-8a7b-102938475611\",\n      \"author_role\": \"physician\",\n      \"text\": \"DISCHARGE SUMMARY & CARDIAC CATHETERIZATION REPORT: Patient presented with acute chest pain and anterior ST-segment elevations on 12-lead ECG. Final principal diagnosis: ST elevation (STEMI) myocardial infarction involving left anterior descending coronary artery. Emergent coronary angiography demonstrated 99% thrombotic occlusion of the proximal LAD. Procedure performed on 2025-05-12: Dilation of coronary artery, one artery with drug-eluting intraluminal device, percutaneous approach via right radial artery access using a single everolimus drug-eluting stent. TIMI-3 flow restored without cardiogenic shock, heart failure, or major complications. Discharged stable on dual antiplatelet therapy.\",\n      \"signed_at\": \"2025-05-15T14:20:00Z\",\n      \"enc_id\": \"a3f8c210-4b9e-4d1a-8f3c-102938475601\"\n    },\n    {\n      \"note_id\": \"11a1b2c3-d4e5-4f60-8a7b-102938475612\",\n      \"author_role\": \"nurse\",\n      \"text\": \"CCU NURSING PROGRESS NOTE: Post-op day 1 following percutaneous coronary intervention for STEMI involving the left anterior descending coronary artery. Right radial access site hemostatic without hematoma. Telemetry shows normal sinus rhythm, no recurrent angina, and patient tolerating cardiac diet.\",\n      \"signed_at\": \"2025-05-13T07:45:00Z\",\n      \"enc_id\": \"a3f8c210-4b9e-4d1a-8f3c-102938475601\"\n    }\n  ]\n}"
+        },
+        "url": "{{base}}/encounters"
+      }
     },
-    {"name": "Coder worklist", "request": {"method": "GET", "url": "{{base}}/worklist"}},
-    {"name": "Accept suggestion", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"decision\":\"accepted\",\"coder_id\":\"demo-coder\"}"}, "url": "{{base}}/suggestions/{{sugg_id}}/decision"}},
     {
-      "name": "Create query",
-      "event": [{"listen": "test", "script": {"exec": ["if (pm.response.code === 201) pm.collectionVariables.set('query_id', pm.response.json().query_id);"]}}],
-      "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"question\":\"Please confirm the documented condition.\",\"options\":[\"confirmed\",\"not confirmed\"]}"}, "url": "{{base}}/encounters/{{enc_id}}/queries"}
+      "name": "Create Patient 2 — Patient/PAT-2025-1002",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"enc2_id\", pm.response.json().enc_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"encounter\": {\n    \"enc_id\": \"b7e49d20-8c31-4a6f-9e2b-203948576102\",\n    \"patient_ref\": \"Patient/PAT-2025-1002\",\n    \"setting\": \"inpatient\",\n    \"admit_date\": \"2025-06-03\",\n    \"discharge_date\": \"2025-06-05\",\n    \"date_of_service\": \"2025-06-03\",\n    \"payer\": \"Blue Cross Blue Shield PPO\",\n    \"status\": \"open\"\n  },\n  \"notes\": [\n    {\n      \"note_id\": \"22b2c3d4-e5f6-4a71-9b8c-203948576221\",\n      \"author_role\": \"physician\",\n      \"text\": \"OPERATIVE AND DISCHARGE NOTE: Patient admitted with right lower quadrant rebound tenderness and leukocytosis. Intraoperative findings confirmed acute appendicitis with localized peritonitis, without perforation or gangrene. Standard three-port laparoscopic surgery was performed: resection of appendix, percutaneous endoscopic approach. Mesoappendix and appendiceal base divided cleanly; entire appendix removed intact. Uncomplicated postoperative recovery with return of bowel function prior to discharge.\",\n      \"signed_at\": \"2025-06-05T11:10:00Z\",\n      \"enc_id\": \"b7e49d20-8c31-4a6f-9e2b-203948576102\"\n    },\n    {\n      \"note_id\": \"22b2c3d4-e5f6-4a71-9b8c-203948576222\",\n      \"author_role\": \"nurse\",\n      \"text\": \"SURGICAL UNIT NURSING NOTE: Patient ambulating independently on postoperative day 1 after laparoscopic resection of appendix for acute appendicitis with localized peritonitis. Three laparoscopic port dressings clean, dry, and intact; afebrile and pain controlled with oral analgesics.\",\n      \"signed_at\": \"2025-06-04T08:00:00Z\",\n      \"enc_id\": \"b7e49d20-8c31-4a6f-9e2b-203948576102\"\n    }\n  ]\n}"
+        },
+        "url": "{{base}}/encounters"
+      }
     },
-    {"name": "Escalate query (409 before due time; retry after 48 hours)", "event": [{"listen": "test", "script": {"exec": ["pm.expect([200, 409]).to.include(pm.response.code);"]}}], "request": {"method": "POST", "url": "{{base}}/queries/{{query_id}}/escalate"}},
-    {"name": "Respond to query", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"response\":\"confirmed\"}"}, "url": "{{base}}/queries/{{query_id}}/response"}},
-    {"name": "Close query", "request": {"method": "POST", "url": "{{base}}/queries/{{query_id}}/close"}},
-    {"name": "Update encounter", "request": {"method": "PUT", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"payer\":\"Demo payer\"}"}, "url": "{{base}}/encounters/{{enc_id}}"}},
-    {"name": "Finalise encounter (replace with valid seeded codes)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"final_codes\":[{\"code\":\"J189\",\"type\":\"dx\",\"seq\":1,\"poa\":\"Y\"},{\"code\":\"0BB38ZX\",\"type\":\"px\",\"seq\":2}]}"}, "url": "{{base}}/encounters/{{enc_id}}/finalise"}},
-    {"name": "Group encounter", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"age\":65,\"sex\":2,\"discharge_status\":1}"}, "url": "{{base}}/encounters/{{enc_id}}/group"}},
-    {"name": "Audit sample", "request": {"method": "GET", "url": "{{base}}/audit/sample"}},
-    {"name": "Delete encounter", "request": {"method": "DELETE", "url": "{{base}}/encounters/{{enc_id}}"}},
-    {"name": "CORS preflight", "request": {"method": "OPTIONS", "header": [{"key": "Origin", "value": "http://localhost:5001"}, {"key": "Access-Control-Request-Method", "value": "GET"}], "url": "{{base}}/health"}}
+    {
+      "name": "Create Patient 3 — Patient/PAT-2025-1003",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"enc3_id\", pm.response.json().enc_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"encounter\": {\n    \"enc_id\": \"c9d12a54-3f78-4c92-b5a1-304958671203\",\n    \"patient_ref\": \"Patient/PAT-2025-1003\",\n    \"setting\": \"inpatient\",\n    \"admit_date\": \"2025-07-08\",\n    \"discharge_date\": \"2025-07-11\",\n    \"date_of_service\": \"2025-07-08\",\n    \"payer\": \"UnitedHealthcare Commercial\",\n    \"status\": \"open\"\n  },\n  \"notes\": [\n    {\n      \"note_id\": \"33c3d4e5-f6a7-4b82-8c9d-304958671331\",\n      \"author_role\": \"physician\",\n      \"text\": \"ORTHOPEDIC SURGERY OPERATIVE & DISCHARGE REPORT: Diagnosis: Unilateral primary osteoarthritis, right knee, severe tricompartmental degenerative joint disease refractory to conservative therapy. Procedure performed on 2025-07-08: Replacement of right knee joint with synthetic substitute, cemented, open approach. Medial parapatellar arthrotomy performed; femoral, tibial, and patellar components implanted using polymethylmethacrylate bone cement. No intraoperative complications.\",\n      \"signed_at\": \"2025-07-11T15:30:00Z\",\n      \"enc_id\": \"c9d12a54-3f78-4c92-b5a1-304958671203\"\n    },\n    {\n      \"note_id\": \"33c3d4e5-f6a7-4b82-8c9d-304958671332\",\n      \"author_role\": \"other\",\n      \"text\": \"PHYSICAL THERAPY & CDI DOCUMENTATION NOTE: Patient completed gait training 150 feet with rolling walker following open right total knee arthroplasty for unilateral primary osteoarthritis of the right knee. CDI query logged and resolved confirming cemented fixation of synthetic substitute prosthesis; encounter held in queried status pending final coding sign-off.\",\n      \"signed_at\": \"2025-07-10T16:15:00Z\",\n      \"enc_id\": \"c9d12a54-3f78-4c92-b5a1-304958671203\"\n    }\n  ]\n}"
+        },
+        "url": "{{base}}/encounters"
+      }
+    },
+    {
+      "name": "Create Patient 4 — Patient/PAT-2025-1004",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"enc4_id\", pm.response.json().enc_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"encounter\": {\n    \"enc_id\": \"d4e56b78-1a23-4f45-8c67-405968772304\",\n    \"patient_ref\": \"Patient/PAT-2025-1004\",\n    \"setting\": \"inpatient\",\n    \"admit_date\": \"2025-08-18\",\n    \"discharge_date\": \"2025-08-21\",\n    \"date_of_service\": \"2025-08-18\",\n    \"payer\": \"Aetna Medicare Advantage\",\n    \"status\": \"open\"\n  },\n  \"notes\": [\n    {\n      \"note_id\": \"44d4e5f6-a7b8-4c93-9d0e-405968772441\",\n      \"author_role\": \"physician\",\n      \"text\": \"NEUROSURGERY OPERATIVE & DISCHARGE SUMMARY: Patient presented with progressive headache, gait ataxia, and triventricular enlargement on cranial MRI due to aqueductal stenosis. Principal diagnosis: Obstructive hydrocephalus. Procedure performed on 2025-08-18: Bypass cerebral ventricle to peritoneal cavity with synthetic substitute, open approach (right frontal ventriculoperitoneal shunt placement using programmable silicone shunt catheter and valve system). Postoperative head CT confirmed decompressed ventricles and satisfactory catheter tip placement.\",\n      \"signed_at\": \"2025-08-21T10:05:00Z\",\n      \"enc_id\": \"d4e56b78-1a23-4f45-8c67-405968772304\"\n    },\n    {\n      \"note_id\": \"44d4e5f6-a7b8-4c93-9d0e-405968772442\",\n      \"author_role\": \"nurse\",\n      \"text\": \"NEURO ICU NURSING NOTE: GCS 15, pupils equal and reactive to light. Right frontal cranial incision and abdominal peritoneal incision clean and intact following open ventriculoperitoneal shunt bypass from cerebral ventricle to peritoneal cavity for obstructive hydrocephalus.\",\n      \"signed_at\": \"2025-08-19T06:30:00Z\",\n      \"enc_id\": \"d4e56b78-1a23-4f45-8c67-405968772304\"\n    }\n  ]\n}"
+        },
+        "url": "{{base}}/encounters"
+      }
+    },
+    {
+      "name": "Create Patient 5 — Patient/PAT-2025-1005",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set(\"enc5_id\", pm.response.json().enc_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"encounter\": {\n    \"enc_id\": \"e8f90c12-6d45-4b89-9a01-506978873405\",\n    \"patient_ref\": \"Patient/PAT-2025-1005\",\n    \"setting\": \"outpatient\",\n    \"admit_date\": \"2025-09-09\",\n    \"discharge_date\": \"2025-09-09\",\n    \"date_of_service\": \"2025-09-09\",\n    \"payer\": \"Cigna Commercial\",\n    \"status\": \"open\"\n  },\n  \"notes\": [\n    {\n      \"note_id\": \"55e5f6a7-b8c9-4d04-ae1f-506978873551\",\n      \"author_role\": \"physician\",\n      \"text\": \"OUTPATIENT BRONCHOSCOPY PROCEDURE NOTE: Indication: 1.4 cm solitary pulmonary nodule identified on chest CT in the apical segment of the right upper lobe. Procedure performed: Flexible fiberoptic bronchoscopy with fluoroscopic-guided transbronchial biopsy — excision of right upper lung lobe, via natural or artificial opening endoscopic, diagnostic. Three tissue biopsy specimens obtained and sent to surgical pathology. Post-procedure chest radiograph negative for pneumothorax; patient discharged home same day.\",\n      \"signed_at\": \"2025-09-09T13:40:00Z\",\n      \"enc_id\": \"e8f90c12-6d45-4b89-9a01-506978873405\"\n    },\n    {\n      \"note_id\": \"55e5f6a7-b8c9-4d04-ae1f-506978873552\",\n      \"author_role\": \"other\",\n      \"text\": \"PULMONARY ENDOSCOPY & SPECIMEN CHAIN-OF-CUSTODY LOG: Diagnostic endoscopic biopsy tissue from right upper lung lobe labeled and accessioned for solitary pulmonary nodule workup. Patient recovered in outpatient bronchoscopy suite and discharged in stable condition.\",\n      \"signed_at\": \"2025-09-09T14:10:00Z\",\n      \"enc_id\": \"e8f90c12-6d45-4b89-9a01-506978873405\"\n    }\n  ]\n}"
+        },
+        "url": "{{base}}/encounters"
+      }
+    },
+    {
+      "name": "List encounters",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/encounters"
+      }
+    },
+    {
+      "name": "Read Patient 1",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/encounters/{{enc1_id}}"
+      }
+    },
+    {
+      "name": "Update Patient 1 payer",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"payer\":\"Medicare Part A Demo\"}"
+        },
+        "url": "{{base}}/encounters/{{enc1_id}}"
+      }
+    },
+    {
+      "name": "Worklist",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/worklist"
+      }
+    },
+    {
+      "name": "Create patient 1 documentation query",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"query_id\", pm.response.json().query_id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\":\"Confirm the documented principal diagnosis.\",\"options\":[\"confirmed\",\"not confirmed\"]}"
+        },
+        "url": "{{base}}/encounters/{{enc1_id}}/queries"
+      }
+    },
+    {
+      "name": "Respond to patient 1 query",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"response\":\"confirmed\"}"
+        },
+        "url": "{{base}}/queries/{{query_id}}/response"
+      }
+    },
+    {
+      "name": "Close patient 1 query",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/queries/{{query_id}}/close"
+      }
+    },
+    {
+      "name": "Finalize patient 1 with expected codes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"final_codes\": [{\"code\": \"I2102\", \"type\": \"dx\", \"seq\": 1, \"poa\": \"Y\"}, {\"code\": \"027034Z\", \"type\": \"px\", \"seq\": 2}]}"
+        },
+        "url": "{{base}}/encounters/{{enc1_id}}/finalise"
+      }
+    },
+    {
+      "name": "Group patient 1 (expected DRG 322)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"age\": 65, \"sex\": 2, \"discharge_status\": 1}"
+        },
+        "url": "{{base}}/encounters/{{enc1_id}}/group"
+      }
+    },
+    {
+      "name": "Finalize patient 2 with expected codes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"final_codes\": [{\"code\": \"K3530\", \"type\": \"dx\", \"seq\": 1, \"poa\": \"Y\"}, {\"code\": \"0DTJ4ZZ\", \"type\": \"px\", \"seq\": 2}]}"
+        },
+        "url": "{{base}}/encounters/{{enc2_id}}/finalise"
+      }
+    },
+    {
+      "name": "Group patient 2 (expected DRG 399)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"age\": 65, \"sex\": 2, \"discharge_status\": 1}"
+        },
+        "url": "{{base}}/encounters/{{enc2_id}}/group"
+      }
+    },
+    {
+      "name": "Finalize patient 3 with expected codes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"final_codes\": [{\"code\": \"M1711\", \"type\": \"dx\", \"seq\": 1, \"poa\": \"Y\"}, {\"code\": \"0SRC0J9\", \"type\": \"px\", \"seq\": 2}]}"
+        },
+        "url": "{{base}}/encounters/{{enc3_id}}/finalise"
+      }
+    },
+    {
+      "name": "Group patient 3 (expected DRG 470)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"age\": 65, \"sex\": 2, \"discharge_status\": 1}"
+        },
+        "url": "{{base}}/encounters/{{enc3_id}}/group"
+      }
+    },
+    {
+      "name": "Finalize patient 4 with expected codes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"final_codes\": [{\"code\": \"G911\", \"type\": \"dx\", \"seq\": 1, \"poa\": \"Y\"}, {\"code\": \"00160J6\", \"type\": \"px\", \"seq\": 2}]}"
+        },
+        "url": "{{base}}/encounters/{{enc4_id}}/finalise"
+      }
+    },
+    {
+      "name": "Group patient 4 (expected DRG 033)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"age\": 65, \"sex\": 2, \"discharge_status\": 1}"
+        },
+        "url": "{{base}}/encounters/{{enc4_id}}/group"
+      }
+    },
+    {
+      "name": "Finalize patient 5 with expected codes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"final_codes\": [{\"code\": \"R911\", \"type\": \"dx\", \"seq\": 1}, {\"code\": \"0BB38ZX\", \"type\": \"px\", \"seq\": 2}]}"
+        },
+        "url": "{{base}}/encounters/{{enc5_id}}/finalise"
+      }
+    },
+    {
+      "name": "Group patient 5 (expected 422: outpatient)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/encounters/{{enc5_id}}/group"
+      }
+    },
+    {
+      "name": "Audit sample",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/audit/sample"
+      }
+    },
+    {
+      "name": "CORS preflight",
+      "request": {
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "http://localhost:5001"
+          },
+          {
+            "key": "Access-Control-Request-Method",
+            "value": "GET"
+          }
+        ],
+        "url": "{{base}}/health"
+      }
+    }
   ]
 }

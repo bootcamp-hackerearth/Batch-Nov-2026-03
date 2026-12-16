@@ -1,10 +1,10 @@
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 from flask import Blueprint, jsonify, request
 from ..extensions import db
 from ..models import EncounterModel, NoteModel
 from coding.finalise.checks import FinalCode
-from ..services.fhir_adapter import FeedError, parse_encounter_feed, to_fhir_document_reference
+from ..services.patient_adapter import PatientPayloadError, parse_patient_payload
 bp = Blueprint("encounters", __name__)
 
 def _missing(enc_id):
@@ -15,18 +15,37 @@ def _missing(enc_id):
 def create_encounter():
     payload = request.get_json(silent=True)
     if payload is None: return jsonify(error="Malformed JSON"), 400
-    try: data = parse_encounter_feed(payload)
-    except (FeedError, TypeError, KeyError) as exc: return jsonify(error=str(exc)), 400
+    try: data = parse_patient_payload(payload)
+    except PatientPayloadError as exc: return jsonify(error=str(exc)), 400
     e = data["encounter"]
+    for key in ("patient_ref", "payer"):
+        if not isinstance(e.get(key), str) or not e[key].strip(): return jsonify(error=f"{key} is required"), 400
     if e["setting"] not in ("inpatient", "outpatient"): return jsonify(error="Invalid setting"), 400
     if e["setting"] == "inpatient" and not e.get("discharge_date"): return jsonify(error="Inpatient discharge_date is required"), 422
-    enc = EncounterModel(enc_id=str(uuid4()), patient_ref=e["patient_ref"], setting=e["setting"], admit_date=e.get("admit_date"), discharge_date=e.get("discharge_date"), dos=e["dos"], payer=e["payer"])
+    if not e.get("dos"): return jsonify(error="date_of_service is required"), 400
+    enc_id = e.get("enc_id") or str(uuid4())
+    try:
+        parsed_id = UUID(enc_id)
+        if parsed_id.version != 4: raise ValueError
+    except (ValueError, TypeError, AttributeError):
+        return jsonify(error="enc_id must be a UUIDv4"), 400
+    if db.session.get(EncounterModel, str(parsed_id)) is not None: return jsonify(error="Encounter ID already exists"), 409
+    enc = EncounterModel(enc_id=str(parsed_id), patient_ref=e["patient_ref"], setting=e["setting"], admit_date=e.get("admit_date"), discharge_date=e.get("discharge_date"), dos=e["dos"], payer=e["payer"])
     for item in data["notes"]:
         if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip(): return jsonify(error="Each note needs non-empty text"), 400
         if item.get("author_role", "other") not in ("physician", "nurse", "other"): return jsonify(error="Invalid note author_role"), 400
-        try: signed = datetime.fromisoformat(item["signed_at"]) if item.get("signed_at") else datetime.now(timezone.utc)
-        except ValueError: return jsonify(error="Invalid note signed_at"), 400
-        enc.notes.append(NoteModel(note_id=str(uuid4()), author_role=item.get("author_role", "other"), text=item["text"], signed_at=signed))
+        if item.get("enc_id") and item["enc_id"] != str(parsed_id): return jsonify(error="Note enc_id does not match encounter"), 400
+        try:
+            signed = datetime.fromisoformat(item["signed_at"].replace("Z", "+00:00")) if item.get("signed_at") else datetime.now(timezone.utc)
+            if signed.tzinfo is not None: signed = signed.astimezone(timezone.utc).replace(tzinfo=None)
+        except (ValueError, TypeError, AttributeError): return jsonify(error="Invalid note signed_at"), 400
+        note_id = item.get("note_id") or str(uuid4())
+        try:
+            parsed_note_id = UUID(note_id)
+            if parsed_note_id.version != 4: raise ValueError
+        except (ValueError, TypeError, AttributeError):
+            return jsonify(error="note_id must be a UUIDv4"), 400
+        enc.notes.append(NoteModel(note_id=str(parsed_note_id), author_role=item.get("author_role", "other"), text=item["text"], signed_at=signed))
     db.session.add(enc); db.session.commit()
     return jsonify(enc_id=enc.enc_id), 201
 
@@ -37,7 +56,6 @@ def list_encounters(): return jsonify([e.to_dict() for e in EncounterModel.query
 def get_encounter(enc_id):
     e = _missing(enc_id)
     if e is None: return jsonify(error="Encounter not found"), 404
-    if request.args.get("format") == "fhir" and e.notes: return jsonify(to_fhir_document_reference(e, e.notes[0]))
     return jsonify({**e.to_dict(), "notes": [n.to_dict() for n in e.notes]})
 
 @bp.put("/encounters/<enc_id>")

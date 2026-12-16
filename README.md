@@ -45,4 +45,4 @@ Use `--url` to provide a release archive directly. The downloader stores data un
 - A confidence threshold of `0.80` sends candidates to the coder worklist. Lower confidence creates a documentation query.
 - The application uses ICD-10-CM, ICD-10-PCS, and MS-DRG reference data. It does not include CPT because the licensed data is not available.
 - A clinician query is due after 48 hours. Finalisation checks unresolved queries, principal diagnosis sequencing, and inpatient POA indicators.
-- FHIR R4 DocumentReference feeds and direct encounter JSON use the same encounter workflow.
+- Direct patient encounter JSON carries demographics, encounter dates, payer, and signed clinical notes into the same coding workflow.

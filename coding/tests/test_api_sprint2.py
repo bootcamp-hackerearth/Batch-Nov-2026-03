@@ -4,6 +4,8 @@ from coding.api.extensions import db
 from coding.api.models import (CodeSetModel, CodeModel, EncounterModel, NoteModel,
                                SuggestionModel, QueryModel, FinalCodeModel, DRGResultModel)
 from datetime import date, datetime
+import json
+from pathlib import Path
 from uuid import uuid4
 
 
@@ -14,23 +16,70 @@ def client():
     return app.test_client()
 
 
-def test_health_and_fhir_document_reference_feed():
+def test_health_and_direct_patient_json_feed():
     api = client()
     assert api.get('/api/v1/health').status_code == 200
-    body = {'resourceType':'DocumentReference','status':'current','subject':{'reference':'Patient/1'},'date':'2026-01-15T12:00:00Z','context':{'period':{'start':'2026-01-15','end':'2026-01-16'}},'content':[{'attachment':{'data':'Tm90ZS4='}}]}
+    body = {'encounter': {'enc_id': 'a3f8c210-4b9e-4d1a-8f3c-102938475601',
+                          'patient_ref':'Patient/PAT-2025-1001','setting':'inpatient',
+                          'admit_date':'2025-05-12','discharge_date':'2025-05-15',
+                          'date_of_service':'2025-05-12','payer':'Medicare Part A'},
+            'notes': [{'note_id':'11a1b2c3-d4e5-4f60-8a7b-102938475611',
+                       'author_role':'physician','text':'STEMI left anterior descending coronary artery.',
+                       'signed_at':'2025-05-15T14:20:00Z'}]}
     response = api.post('/api/v1/encounters', json=body)
     assert response.status_code == 201
+    assert response.json['enc_id'] == body['encounter']['enc_id']
     assert api.get('/api/v1/encounters/'+response.json['enc_id']).status_code == 200
 
 
-def test_fhir_bundle_feed():
+def test_direct_patient_json_supports_top_level_encounter():
     api = client()
-    doc = {'resourceType':'DocumentReference','status':'current','subject':{'reference':'Patient/bundle'},
-           'date':'2026-01-15T12:00:00Z','context':{'period':{'start':'2026-01-15'}},
-           'content':[{'attachment':{'data':'Tm90ZS4='}}]}
-    response = api.post('/api/v1/encounters', json={'resourceType':'Bundle','type':'collection',
-                                                    'entry':[{'resource':doc}]})
+    response = api.post('/api/v1/encounters', json={
+        'patient_ref':'Patient/direct','setting':'outpatient','dos':'2025-09-09','payer':'Demo payer',
+        'notes':[{'author_role':'physician','text':'Solitary pulmonary nodule.'}],
+    })
     assert response.status_code == 201
+
+
+def test_pod3_fy2025_apr_patient_fixtures_match_expected_codes_and_drgs():
+    app = create_app(TestingConfig)
+    fixtures = json.loads(Path("data/demo_encounters.json").read_text(encoding="utf-8"))
+    with app.app_context():
+        db.create_all()
+        starts, ends = date(2025, 4, 1), date(2025, 9, 30)
+        for system, key in (("ICD10CM", "icd10cm"), ("ICD10PCS", "icd10pcs")):
+            cs = CodeSetModel(code_set_id=f"demo-{key}", system=system, version="FY2025-APR",
+                              effective_from=starts, effective_to=ends)
+            for fixture in fixtures:
+                code = fixture["expected_codes"][key]
+                cs.codes.append(CodeModel(code=code, description=code, billable=True))
+            db.session.add(cs)
+        db.session.commit()
+
+    api = app.test_client()
+    for fixture in fixtures:
+        encounter = fixture["encounter"]
+        payload = {"encounter": encounter, "notes": fixture["notes"]}
+        for note in payload["notes"]:
+            note["enc_id"] = encounter["enc_id"]
+        created = api.post("/api/v1/encounters", json=payload)
+        assert created.status_code == 201, created.json
+        assert created.json["enc_id"] == encounter["enc_id"]
+        final_codes = [
+            {"code": fixture["expected_codes"]["icd10cm"], "type": "dx", "seq": 1,
+             **({"poa": "Y"} if encounter["setting"] == "inpatient" else {})},
+            {"code": fixture["expected_codes"]["icd10pcs"], "type": "px", "seq": 2},
+        ]
+        finalised = api.post(f"/api/v1/encounters/{encounter['enc_id']}/finalise",
+                             json={"final_codes": final_codes})
+        assert finalised.status_code == 200, finalised.json
+        grouped = api.post(f"/api/v1/encounters/{encounter['enc_id']}/group",
+                           json={"age": 65, "sex": 2, "discharge_status": 1})
+        if encounter["setting"] == "outpatient":
+            assert grouped.status_code == 422
+        else:
+            assert grouped.status_code == 200, grouped.json
+            assert grouped.json["drg_code"] == fixture["expected_drg"]["ms_drg"]
 
 
 def test_api_finalise_group_and_audit_demo_case():

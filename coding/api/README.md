@@ -12,11 +12,13 @@ Download a CMS release with `.venv/bin/python -m scripts.download_code_sets --sy
 
 All API routes use `/api/v1`.
 
+`POST /encounters` accepts direct JSON: `{ "encounter": { "enc_id": "optional UUIDv4", "patient_ref": "Patient/...", "setting": "inpatient|outpatient", "admit_date": "YYYY-MM-DD", "discharge_date": "YYYY-MM-DD", "date_of_service": "YYYY-MM-DD", "payer": "..." }, "notes": [{ "note_id": "optional UUIDv4", "author_role": "physician|nurse|other", "text": "...", "signed_at": "ISO-8601 timestamp" }] }`. It also accepts the encounter fields at the top level. Supplied UUIDs are preserved, so the POD 3 fixtures keep their documented encounter and note IDs. New IDs are generated when omitted.
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Check API readiness |
-| POST, GET | `/encounters` | Create from direct JSON, FHIR R4 DocumentReference, or Bundle; list encounters |
-| GET, PUT, DELETE | `/encounters/<enc_id>` | Read (use `?format=fhir` for FHIR), update, or delete |
+| POST, GET | `/encounters` | Create from direct patient JSON; list encounters |
+| GET, PUT, DELETE | `/encounters/<enc_id>` | Read, update, or delete an encounter |
 | POST | `/encounters/<enc_id>/suggest` | Generate evidence-linked suggestions; `?simulate_error=true` checks rollback in testing mode |
 | GET | `/worklist?status=suggested` | List encounters with pending suggestion and query counts |
 | POST | `/suggestions/<sugg_id>/decision` | Accept or reject a pending suggestion |
@@ -38,11 +40,10 @@ Malformed request data returns `400`; business-rule violations return `422`; inv
 
 1. Start MySQL, apply migrations, and run `seed-codes` as shown in Setup.
 2. Start the API with `.venv/bin/flask --app wsgi:app run --port 5000`.
-3. Import `postman/HC-CP-03_Sprint2.postman_collection.json` into Postman. Set its `base` variable to `http://localhost:5000/api/v1`.
-4. Run Health, then create an encounter. Save the returned `enc_id` for the remaining encounter requests.
-5. Run Suggestions and Worklist. Accept or reject pending suggestions using the returned `sugg_id` values.
-6. Create a query, respond with one of its returned options, then close it. For escalation, wait 48 hours or set `due_at` to a past time in a test database before calling Escalate.
-7. Finalise with codes valid for the encounter's date of service and code system. For an inpatient encounter, set a valid POA value on each diagnosis.
-8. Group the final inpatient encounter, then call Audit sample. Run the CRUD and CORS requests from the collection.
+3. Run `.venv/bin/flask --app wsgi:app reset-db --yes --seed-codes` for a clean database with reference codes restored.
+4. Import `postman/HC-CP-03_Sprint2.postman_collection.json` into Postman. Set its `base` variable to `http://localhost:5000/api/v1`.
+5. Send Health, then the five `Create Patient` requests. Their JSON bodies use the encounter IDs, note IDs, dates, payers, and clinical notes from the POD 3 FY2025 April specification. The request bodies are also in `data/demo_encounters.json`.
+6. Send List encounters to confirm all five records. Finalize each patient with the specification's expected codes. For inpatients, the requests set diagnosis POA to `Y`.
+7. Group Patients 1–4 and compare DRG codes to the specification. Patient 5 is outpatient; its group request should return `422` because MS-DRG billing does not apply to outpatient encounters.
 
 The API uses the `msdrg` Python package (Bedrock-Billing/mz-drg) for MS-DRG assignment. The package selects a CMS grouper version from the discharge date and includes its grouper data. The group request accepts optional `age`, `sex` (`0` male, `1` female, `2` unknown), and `discharge_status` claim fields. The encounter schema does not store those values. The package currently documents support through FY2027 October; FY2027 April is not available in the package version used here.
