@@ -1,1 +1,46 @@
-{"info":{"name":"HC-CP-03 Sprint 2","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},"variable":[{"key":"base","value":"http://localhost:5000/api/v1"}],"item":[{"name":"Health","request":{"method":"GET","url":"{{base}}/health"}},{"name":"FHIR encounter feed","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"resourceType\":\"DocumentReference\",\"status\":\"current\",\"subject\":{\"reference\":\"Patient/demo\"},\"date\":\"2026-01-15T12:00:00Z\",\"context\":{\"period\":{\"start\":\"2026-01-15\",\"end\":\"2026-01-16\"}},\"content\":[{\"attachment\":{\"contentType\":\"text/plain\",\"data\":\"UG5ldW1vbmlh\"}}]}"},"url":"{{base}}/encounters"}},{"name":"Encounter list","request":{"method":"GET","url":"{{base}}/encounters"}},{"name":"Worklist","request":{"method":"GET","url":"{{base}}/worklist"}},{"name":"Audit sample","request":{"method":"GET","url":"{{base}}/audit/sample"}}]}
+{
+  "info": {
+    "name": "HC-CP-03 Sprint 2 API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Workflow requests for encounter intake, coding, queries, finalisation, grouping, and audit. Run in order and use returned IDs. Requires MySQL migrations, seeded code sets, and valid codes for finalisation."
+  },
+  "variable": [
+    {"key": "base", "value": "http://localhost:5000/api/v1"},
+    {"key": "enc_id", "value": ""},
+    {"key": "sugg_id", "value": ""},
+    {"key": "query_id", "value": ""}
+  ],
+  "item": [
+    {"name": "Health", "request": {"method": "GET", "url": "{{base}}/health"}},
+    {
+      "name": "Create encounter (FHIR DocumentReference)",
+      "event": [{"listen": "test", "script": {"exec": ["if (pm.response.code === 201) pm.collectionVariables.set('enc_id', pm.response.json().enc_id);"]}}],
+      "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"resourceType\":\"DocumentReference\",\"status\":\"current\",\"subject\":{\"reference\":\"Patient/demo\"},\"date\":\"2025-06-05T12:00:00Z\",\"context\":{\"period\":{\"start\":\"2025-06-05\",\"end\":\"2025-06-06\"}},\"content\":[{\"attachment\":{\"contentType\":\"text/plain\",\"data\":\"UG5ldW1vbmlhLCB1bnNwZWNpZmllZCBvcmdhbmlzbS4=\"}}]}"}, "url": "{{base}}/encounters"}
+    },
+    {"name": "Create encounter (FHIR Bundle)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[{\"resource\":{\"resourceType\":\"DocumentReference\",\"status\":\"current\",\"subject\":{\"reference\":\"Patient/bundle-demo\"},\"date\":\"2025-06-05T12:00:00Z\",\"context\":{\"period\":{\"start\":\"2025-06-05\",\"end\":\"2025-06-06\"}},\"content\":[{\"attachment\":{\"contentType\":\"text/plain\",\"data\":\"UG5ldW1vbmlhLCB1bnNwZWNpZmllZCBvcmdhbmlzbS4=\"}}]}}]}"}, "url": "{{base}}/encounters"}},
+    {"name": "List encounters", "request": {"method": "GET", "url": "{{base}}/encounters"}},
+    {"name": "Read encounter", "request": {"method": "GET", "url": "{{base}}/encounters/{{enc_id}}"}},
+    {"name": "Read encounter as FHIR", "request": {"method": "GET", "url": "{{base}}/encounters/{{enc_id}}?format=fhir"}},
+    {
+      "name": "Generate suggestions",
+      "event": [{"listen": "test", "script": {"exec": ["const rows = pm.response.json().suggestions || [];", "if (rows.length) pm.collectionVariables.set('sugg_id', rows[0].sugg_id);"]}}],
+      "request": {"method": "POST", "url": "{{base}}/encounters/{{enc_id}}/suggest"}
+    },
+    {"name": "Coder worklist", "request": {"method": "GET", "url": "{{base}}/worklist"}},
+    {"name": "Accept suggestion", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"decision\":\"accepted\",\"coder_id\":\"demo-coder\"}"}, "url": "{{base}}/suggestions/{{sugg_id}}/decision"}},
+    {
+      "name": "Create query",
+      "event": [{"listen": "test", "script": {"exec": ["if (pm.response.code === 201) pm.collectionVariables.set('query_id', pm.response.json().query_id);"]}}],
+      "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"question\":\"Please confirm the documented condition.\",\"options\":[\"confirmed\",\"not confirmed\"]}"}, "url": "{{base}}/encounters/{{enc_id}}/queries"}
+    },
+    {"name": "Escalate query (409 before due time; retry after 48 hours)", "event": [{"listen": "test", "script": {"exec": ["pm.expect([200, 409]).to.include(pm.response.code);"]}}], "request": {"method": "POST", "url": "{{base}}/queries/{{query_id}}/escalate"}},
+    {"name": "Respond to query", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"response\":\"confirmed\"}"}, "url": "{{base}}/queries/{{query_id}}/response"}},
+    {"name": "Close query", "request": {"method": "POST", "url": "{{base}}/queries/{{query_id}}/close"}},
+    {"name": "Update encounter", "request": {"method": "PUT", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"payer\":\"Demo payer\"}"}, "url": "{{base}}/encounters/{{enc_id}}"}},
+    {"name": "Finalise encounter (replace with valid seeded codes)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"final_codes\":[{\"code\":\"J189\",\"type\":\"dx\",\"seq\":1,\"poa\":\"Y\"},{\"code\":\"0BB38ZX\",\"type\":\"px\",\"seq\":2}]}"}, "url": "{{base}}/encounters/{{enc_id}}/finalise"}},
+    {"name": "Group encounter", "request": {"method": "POST", "url": "{{base}}/encounters/{{enc_id}}/group"}},
+    {"name": "Audit sample", "request": {"method": "GET", "url": "{{base}}/audit/sample"}},
+    {"name": "Delete encounter", "request": {"method": "DELETE", "url": "{{base}}/encounters/{{enc_id}}"}},
+    {"name": "CORS preflight", "request": {"method": "OPTIONS", "header": [{"key": "Origin", "value": "http://localhost:5001"}, {"key": "Access-Control-Request-Method", "value": "GET"}], "url": "{{base}}/health"}}
+  ]
+}

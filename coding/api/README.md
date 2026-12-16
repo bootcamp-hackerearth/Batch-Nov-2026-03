@@ -8,7 +8,25 @@ Download a CMS release with `.venv/bin/python -m scripts.download_code_sets --sy
 
 ## Endpoints
 
-All routes use `/api/v1`: health; encounter create/list/read/update/delete; worklist; suggestion decisions; query create/respond/escalate/close; and audit sampling. Encounter creation accepts direct JSON, FHIR R4 DocumentReference, or a Bundle. The CORS origin defaults to `http://localhost:5001`.
+All API routes use `/api/v1`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Check API readiness |
+| POST, GET | `/encounters` | Create from direct JSON, FHIR R4 DocumentReference, or Bundle; list encounters |
+| GET, PUT, DELETE | `/encounters/<enc_id>` | Read (use `?format=fhir` for FHIR), update, or delete |
+| POST | `/encounters/<enc_id>/suggest` | Generate evidence-linked suggestions; `?simulate_error=true` checks rollback in testing mode |
+| GET | `/worklist?status=suggested` | List encounters with pending suggestion and query counts |
+| POST | `/suggestions/<sugg_id>/decision` | Accept or reject a pending suggestion |
+| POST | `/encounters/<enc_id>/queries` | Create a query with at least two options; the API adds `other` and `clinically undetermined` |
+| POST | `/queries/<query_id>/response` | Record a response that matches an option |
+| POST | `/queries/<query_id>/escalate` | Escalate a query after its 48-hour due time |
+| POST | `/queries/<query_id>/close` | Close an answered or escalated query |
+| POST | `/encounters/<enc_id>/finalise` | Validate and save final diagnosis and procedure codes |
+| POST | `/encounters/<enc_id>/group` | Assign an inpatient MS-DRG to a final encounter |
+| GET | `/audit/sample` | Return the deterministic audit sample |
+
+Malformed request data returns `400`; business-rule violations return `422`; invalid workflow state returns `409`. CORS allows the configured origins. The default is `http://localhost:5001`.
 
 ## SQL reference
 
@@ -16,9 +34,13 @@ All routes use `/api/v1`: health; encounter create/list/read/update/delete; work
 
 ## Ten-minute demo
 
-1. Start MySQL, create the database-scoped user, and apply migrations.
-2. Start Flask with `.venv/bin/flask --app wsgi:app run --port 5000`.
-3. Check `/api/v1/health` and create an encounter with a note.
-4. Review the encounter and worklist responses.
-5. Create a documentation query, respond, and close it.
-6. Demonstrate CORS from `http://localhost:5001`.
+1. Start MySQL, apply migrations, and run `seed-codes` as shown in Setup.
+2. Start the API with `.venv/bin/flask --app wsgi:app run --port 5000`.
+3. Import `postman/HC-CP-03_Sprint2.postman_collection.json` into Postman. Set its `base` variable to `http://localhost:5000/api/v1`.
+4. Run Health, then create an encounter. Save the returned `enc_id` for the remaining encounter requests.
+5. Run Suggestions and Worklist. Accept or reject pending suggestions using the returned `sugg_id` values.
+6. Create a query, respond with one of its returned options, then close it. For escalation, wait 48 hours or set `due_at` to a past time in a test database before calling Escalate.
+7. Finalise with codes valid for the encounter's date of service and code system. For an inpatient encounter, set a valid POA value on each diagnosis.
+8. Group the final inpatient encounter, then call Audit sample. Run the CRUD and CORS requests from the collection.
+
+The DRG rules currently cover the supplied verified fixture cases and require the matching date-valid CMS DRG table. They are a demonstrator and do not implement the complete commercial MS-DRG grouper logic for every code combination.
