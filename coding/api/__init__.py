@@ -1,3 +1,4 @@
+import click
 from flask import Flask, jsonify
 from .config import DevelopmentConfig
 from .extensions import cors, db, migrate
@@ -23,6 +24,41 @@ def create_app(config_object=None):
     def seed_codes_command():
         from .seed import seed_codes
         click.echo(f"Inserted {seed_codes()} reference codes")
-    import click
+
+    @app.cli.command("reset-db")
+    @click.option("--yes", "-y", is_flag=True, help="Skip the interactive confirmation.")
+    @click.option("--seed-codes", "reseed_codes", is_flag=True, help="Reload CMS code sets after clearing all tables.")
+    def reset_db_command(yes: bool, reseed_codes: bool) -> None:
+        """Delete every row from all eight application tables."""
+        if not yes and not click.confirm(
+            "Delete every row from all eight coding tables? This cannot be undone."
+        ):
+            click.echo("Reset cancelled.")
+            return
+
+        from .models import (
+            CodeModel, CodeSetModel, DRGResultModel, EncounterModel,
+            FinalCodeModel, NoteModel, QueryModel, SuggestionModel,
+        )
+
+        # Child rows must be removed before their referenced parent rows.
+        delete_order = (
+            DRGResultModel, FinalCodeModel, SuggestionModel, QueryModel,
+            NoteModel, EncounterModel, CodeModel, CodeSetModel,
+        )
+        deleted = {}
+        try:
+            for model in delete_order:
+                deleted[model.__tablename__] = db.session.query(model).delete(synchronize_session=False)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+        click.echo("Deleted rows: " + ", ".join(f"{table}={count}" for table, count in deleted.items()))
+        if reseed_codes:
+            from .seed import seed_codes
+            result = seed_codes()
+            click.echo(f"Reference codes restored: inserted={result['inserted']}, skipped={result['skipped']}")
     register_error_handlers(app)
     return app

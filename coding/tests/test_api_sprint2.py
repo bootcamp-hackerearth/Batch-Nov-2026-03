@@ -118,3 +118,36 @@ def test_all_eight_tables_support_related_crud_and_cascade():
         assert DRGResultModel.query.count() == 1
         db.session.delete(e); db.session.commit()
         assert not any(model.query.count() for model in (EncounterModel, NoteModel, SuggestionModel, QueryModel, FinalCodeModel, DRGResultModel))
+
+
+def test_reset_db_cli_clears_all_eight_tables():
+    app = create_app(TestingConfig)
+    with app.app_context():
+        db.create_all()
+        cs = CodeSetModel(code_set_id="reset-cs", system="ICD10CM", version="test",
+                          effective_from=date(2025, 1, 1), effective_to=date(2025, 12, 31))
+        cs.codes.append(CodeModel(code="J189", description="Pneumonia", billable=True))
+        encounter = EncounterModel(enc_id=str(uuid4()), patient_ref="Patient/reset", setting="inpatient",
+                                   dos=date(2025, 6, 1), discharge_date=date(2025, 6, 2), payer="test")
+        note = NoteModel(note_id=str(uuid4()), author_role="physician", text="Pneumonia.",
+                         signed_at=datetime(2025, 6, 1, 12))
+        encounter.notes.append(note)
+        encounter.suggestions.append(SuggestionModel(
+            sugg_id=str(uuid4()), code="J189", code_set_id=cs.code_set_id, type="dx", confidence=0.9,
+            evidence_note=note, evidence_sentence_no=1, evidence_text="Pneumonia."))
+        encounter.queries.append(QueryModel(
+            query_id=str(uuid4()), question="Confirm?", options=["yes", "no"],
+            created_at=datetime(2025, 6, 1), due_at=datetime(2025, 6, 3)))
+        encounter.final_codes.append(FinalCodeModel(seq=1, code="J189", type="dx", poa="Y"))
+        encounter.drg_result = DRGResultModel(drg_code="195", drg_version="FY2025-APR",
+                                              grouped_at=datetime(2025, 6, 2))
+        db.session.add_all([cs, encounter])
+        db.session.commit()
+
+    result = app.test_cli_runner().invoke(args=["reset-db", "--yes"])
+    assert result.exit_code == 0, result.output
+    with app.app_context():
+        assert all(model.query.count() == 0 for model in (
+            CodeSetModel, CodeModel, EncounterModel, NoteModel, SuggestionModel,
+            QueryModel, FinalCodeModel, DRGResultModel,
+        ))

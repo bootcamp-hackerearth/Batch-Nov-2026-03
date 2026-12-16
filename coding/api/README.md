@@ -4,6 +4,8 @@
 
 Install dependencies from the repository root. As a MySQL administrator, create `coding_db`, create a dedicated `'coding_app'@'localhost'` account, and grant it only the required privileges on `coding_db.*` (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `INDEX`, and `REFERENCES`). Copy `.env.example` to `.env`, URL-encode the account password in `DATABASE_URL`, and set `SECRET_KEY` and `CORS_ORIGINS`. Keep `.env` private and untracked. Run `.venv/bin/flask --app wsgi:app db upgrade`, then `.venv/bin/flask --app wsgi:app seed-codes`.
 
+To reset the database for a fresh Postman demo, run `.venv/bin/flask --app wsgi:app reset-db --yes --seed-codes`. This deletes every row from all eight tables, then reloads the reference code sets required for suggestions, finalisation, and DRG grouping. The command prompts for confirmation unless `--yes` is supplied. Omit `--seed-codes` to leave all eight tables empty, then run `seed-codes` separately when ready.
+
 Download a CMS release with `.venv/bin/python -m scripts.download_code_sets --system all --year 2026 --period oct`.
 
 ## Endpoints
