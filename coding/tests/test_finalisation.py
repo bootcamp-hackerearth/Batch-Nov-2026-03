@@ -53,6 +53,12 @@ def test_pending_suggestion_blocks_finalisation():
         finalise_encounter(_encounter(), [_suggestion("pending")], [], codes)
 
 
+def test_queried_suggestion_blocks_finalisation():
+    codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)]
+    with pytest.raises(FinalisationError, match="pending suggestion"):
+        finalise_encounter(_encounter(), [_suggestion("queried")], [], codes)
+
+
 def test_t07_missing_poa_blocks_inpatient():
     codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa=None, is_principal=True)]
     with pytest.raises(FinalisationError, match="POA indicator"):

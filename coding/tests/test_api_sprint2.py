@@ -23,11 +23,75 @@ def test_health_and_fhir_document_reference_feed():
     assert api.get('/api/v1/encounters/'+response.json['enc_id']).status_code == 200
 
 
+def test_fhir_bundle_feed():
+    api = client()
+    doc = {'resourceType':'DocumentReference','status':'current','subject':{'reference':'Patient/bundle'},
+           'date':'2026-01-15T12:00:00Z','context':{'period':{'start':'2026-01-15'}},
+           'content':[{'attachment':{'data':'Tm90ZS4='}}]}
+    response = api.post('/api/v1/encounters', json={'resourceType':'Bundle','type':'collection',
+                                                    'entry':[{'resource':doc}]})
+    assert response.status_code == 201
+
+
+def test_api_finalise_group_and_audit_demo_case():
+    app = create_app(TestingConfig)
+    with app.app_context():
+        db.create_all()
+        starts, ends = date(2025, 4, 1), date(2025, 9, 30)
+        cm = CodeSetModel(code_set_id="cm-demo", system="ICD10CM", version="FY2025-APR",
+                          effective_from=starts, effective_to=ends)
+        cm.codes.append(CodeModel(code="J189", description="Pneumonia", billable=True))
+        pcs = CodeSetModel(code_set_id="pcs-demo", system="ICD10PCS", version="FY2025-APR",
+                           effective_from=starts, effective_to=ends)
+        pcs.codes.append(CodeModel(code="0BB38ZX", description="Bronchoscopy", billable=True))
+        encounter = EncounterModel(enc_id=str(uuid4()), patient_ref="Patient/demo", setting="inpatient",
+                                   admit_date=date(2025, 6, 5), discharge_date=date(2025, 6, 6),
+                                   dos=date(2025, 6, 5), payer="demo", status="coded")
+        db.session.add_all([cm, pcs, encounter])
+        db.session.commit()
+        enc_id = encounter.enc_id
+    api = app.test_client()
+    finalised = api.post(f"/api/v1/encounters/{enc_id}/finalise", json={"final_codes": [
+        {"code":"J189", "type":"dx", "seq":1, "poa":"Y"},
+        {"code":"0BB38ZX", "type":"px", "seq":2}
+    ]})
+    assert finalised.status_code == 200
+    grouped = api.post(f"/api/v1/encounters/{enc_id}/group")
+    assert grouped.status_code == 200
+    assert grouped.json["drg_code"] == "195"
+    assert api.get("/api/v1/audit/sample").status_code == 200
+
+
 def test_inpatient_discharge_required_and_invalid_payload():
     api = client()
     assert api.post('/api/v1/encounters', data='{').status_code == 400
     response = api.post('/api/v1/encounters', json={'patient_ref':'Patient/1','setting':'inpatient','dos':'2026-01-15','payer':'demo'})
     assert response.status_code == 422
+
+
+def test_queried_suggestion_blocks_api_finalisation():
+    app = create_app(TestingConfig)
+    with app.app_context():
+        db.create_all()
+        cs = CodeSetModel(code_set_id="cm-final", system="ICD10CM", version="FY2026",
+                          effective_from=date(2025, 10, 1), effective_to=date(2026, 9, 30))
+        cs.codes.append(CodeModel(code="J189", description="Pneumonia", billable=True))
+        encounter = EncounterModel(enc_id=str(uuid4()), patient_ref="Patient/final", setting="outpatient",
+                                   dos=date(2026, 1, 15), payer="test")
+        note = NoteModel(note_id=str(uuid4()), author_role="physician", text="Pneumonia.",
+                         signed_at=datetime(2026, 1, 15, 12))
+        encounter.notes.append(note)
+        encounter.suggestions.append(SuggestionModel(
+            sugg_id=str(uuid4()), code="J189", code_set_id=cs.code_set_id, type="dx", confidence=0.5,
+            evidence_note=note, evidence_sentence_no=1, evidence_text="Pneumonia.", status="queried"))
+        db.session.add_all([cs, encounter])
+        db.session.commit()
+        enc_id = encounter.enc_id
+    response = app.test_client().post(f"/api/v1/encounters/{enc_id}/finalise", json={
+        "final_codes": [{"code": "J189", "type": "dx", "seq": 1}]
+    })
+    assert response.status_code == 422
+    assert "suggestion" in response.json["error"]
 
 
 def test_all_eight_tables_support_related_crud_and_cascade():
