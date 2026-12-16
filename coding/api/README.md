@@ -43,4 +43,4 @@ Malformed request data returns `400`; business-rule violations return `422`; inv
 7. Finalise with codes valid for the encounter's date of service and code system. For an inpatient encounter, set a valid POA value on each diagnosis.
 8. Group the final inpatient encounter, then call Audit sample. Run the CRUD and CORS requests from the collection.
 
-The DRG rules currently cover the supplied verified fixture cases and require the matching date-valid CMS DRG table. They are a demonstrator and do not implement the complete commercial MS-DRG grouper logic for every code combination.
+The API uses the `msdrg` Python package (Bedrock-Billing/mz-drg) for MS-DRG assignment. The package selects a CMS grouper version from the discharge date and includes its grouper data. The group request accepts optional `age`, `sex` (`0` male, `1` female, `2` unknown), and `discharge_status` claim fields. The encounter schema does not store those values. The package currently documents support through FY2027 October; FY2027 April is not available in the package version used here.

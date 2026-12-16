@@ -111,8 +111,20 @@ def group(enc_id):
     e=_missing(enc_id)
     if e is None:return jsonify(error="Encounter not found"),404
     if not e.discharge_date:return jsonify(error="Discharge date required"),422
+    context = request.get_json(silent=True)
+    if context is None: context = {}
+    if not isinstance(context, dict): return jsonify(error="JSON object required"),400
+    unknown = set(context) - {"age", "sex", "discharge_status"}
+    if unknown: return jsonify(error=f"Unsupported grouper fields: {', '.join(sorted(unknown))}"),400
+    for key, allowed in (("age", None), ("sex", (0, 1, 2)), ("discharge_status", None)):
+        if key in context and (isinstance(context[key], bool) or not isinstance(context[key], int)):
+            return jsonify(error=f"{key} must be an integer"),400
+        if key == "age" and key in context and not 0 <= context[key] <= 124:
+            return jsonify(error="age must be between 0 and 124"),422
+        if key == "sex" and key in context and context[key] not in allowed:
+            return jsonify(error="sex must be 0, 1, or 2"),422
     codes=[FinalCode(encounter_id=e.enc_id,code=x.code,code_type="ICD-10-CM" if x.type=="dx" else "ICD-10-PCS",seq=x.seq,poa=x.poa,is_principal=x.seq==1) for x in FinalCodeModel.query.filter_by(enc_id=enc_id).all()]
-    try: result=group_final_codes(enc_id,e.status,e.discharge_date,e.setting,codes)
+    try: result=group_final_codes(enc_id,e.status,e.discharge_date,e.setting,codes,claim_context=context)
     except (DRGGroupingError,ValueError) as exc:return jsonify(error=str(exc)),422
     db.session.merge(DRGResultModel(enc_id=enc_id,drg_code=result.drg_code,drg_version=result.drg_version,grouped_at=datetime.now(timezone.utc).replace(tzinfo=None)))
     e.status="grouped";db.session.commit();return jsonify({"status":"grouped","drg_code":result.drg_code,"drg_version":result.drg_version})

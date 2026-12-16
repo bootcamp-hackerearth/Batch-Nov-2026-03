@@ -6,6 +6,7 @@ PyMySQL==1.2.4
 cryptography==51.0.1
 requests==2.34.2
 types-requests==2.33.0.20261030
+msdrg==1.2.0
 pysbd==0.3.4
 python-dotenv==1.2.4
 pytest==9.2.0

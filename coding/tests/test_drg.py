@@ -212,9 +212,9 @@ def test_initial_drg_outpatient():
 
 
 def test_initial_drg_unsupported_date():
-    with pytest.raises(DRGGroupingError, match="unavailable"):
+    with pytest.raises(DRGGroupingError, match="no supported DRG version"):
         calculate_initial_drg(
-            date(2025, 10, 15),
+            date(2028, 10, 15),
             "inpatient",
             "I2102",
             "027034Z"
@@ -232,7 +232,7 @@ def test_initial_drg_missing_code():
 
 
 def test_initial_drg_unknown_combination():
-    with pytest.raises(DRGGroupingError, match="No matching"):
+    with pytest.raises(DRGGroupingError, match="mz-drg rejected"):
         calculate_initial_drg(
             date(2025, 5, 15),
             "inpatient",

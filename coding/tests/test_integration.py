@@ -52,7 +52,7 @@ def test_end_to_end_pipeline_success(capsys):
         assert f"Patient/PAT-2025-{patient_num}" in output
 
     assert output.count("All finalisation rules passed -> encounter status=final") == 5
-    assert "Grouped DRG: 399 (FY2025-APR)" in output
+    assert "Grouped DRG: 397 (FY2025-APR)" in output
     assert "Grouped DRG: 470 (FY2025-APR)" in output
     assert (
         "MS-DRG Grouping skipped/rejected: MS-DRG grouping is applicable only to inpatient encounters."
@@ -64,13 +64,13 @@ def test_end_to_end_pipeline_success(capsys):
     assert "Overdue query escalated=True, status=escalated" in output
     assert (
         "b7e49d20-8c31-4a6f-9e2b-203948576102: initial_weight=1.1447 -> "
-        "final_weight=1.1447 | eligible=False"
+        "final_weight=2.3949 | eligible=True"
     ) in output
     assert (
         "c9d12a54-3f78-4c92-b5a1-304958671203: initial_weight=1.1447 -> "
         "final_weight=1.9289 | eligible=True"
     ) in output
-    assert "Inpatient cohort eligible for upcoding audit: 1/2" in output
+    assert "Inpatient cohort eligible for upcoding audit: 4/4" in output
 
 
 def test_single_encounter_filter_and_invalid_filter(capsys):
@@ -80,7 +80,7 @@ def test_single_encounter_filter_and_invalid_filter(capsys):
 
     assert "Encounter 1: Patient/PAT-2025-1002" in output
     assert "All finalisation rules passed -> encounter status=final" in output
-    assert "Grouped DRG: 399 (FY2025-APR)" in output
+    assert "Grouped DRG: 397 (FY2025-APR)" in output
     for other_patient in ("1001", "1003", "1004", "1005"):
         assert f"Patient/PAT-2025-{other_patient}" not in output
 

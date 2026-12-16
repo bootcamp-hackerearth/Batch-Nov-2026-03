@@ -30,23 +30,23 @@ def test_code_normalization():
 
 def test_unsupported_code_combination():
     with pytest.raises(
-        ValueError, match="No matching DRG grouping rule found"
+        ValueError, match="mz-drg rejected"
     ):
         lookup_drg(
-            "J189", "027034Z", date(2025, 5, 15)
+            "ZZZ99", "027034Z", date(2025, 5, 15)
         )
 
 
 @pytest.mark.parametrize(
     "discharge_date",
     [
-        date(2025, 3, 31),
-        date(2025, 10, 1),
+        date(2022, 3, 31),
+        date(2028, 10, 1),
     ],
 )
 def test_unsupported_discharge_date(discharge_date):
     with pytest.raises(
-        ValueError, match="DRG grouping rules are unavailable"
+        ValueError, match="no supported DRG version"
     ):
         lookup_drg("I2102", "027034Z", discharge_date)
 
@@ -95,19 +95,12 @@ def test_integrated_drg_grouping(
     assert result.grouped_at is not None
 
 
-def test_integrated_unsupported_codes():
-    with pytest.raises(
-        DRGGroupingError,
-        match="No matching DRG grouping rule found",
-    ):
-        group_encounter(
-            "ENC002",
-            "final",
-            date(2025, 5, 15),
-            patient_type="inpatient",
-            diagnosis_code="J189",
-            procedure_code="027034Z",
-        )
+def test_integrated_grouper_accepts_other_valid_code_combinations():
+    result = group_encounter(
+        "ENC002", "final", date(2025, 5, 15), patient_type="inpatient",
+        diagnosis_code="J189", procedure_code="027034Z",
+    )
+    assert result.drg_code
 from types import SimpleNamespace
 from coding.grouping.drg import (
     extract_grouping_codes,

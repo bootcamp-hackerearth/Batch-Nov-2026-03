@@ -91,7 +91,8 @@ def group_encounter(
                 procedure_code,
                 discharge_date
             )
-            drg_version = "FY2025-APR"
+            period = "OCT" if discharge_date.month >= 10 else "APR"
+            drg_version = f"FY{fiscal_year}-{period}"
 
         except ValueError as exc:
             logger.warning("DRG grouping rule lookup failed.")
@@ -186,7 +187,8 @@ def group_final_codes(
     status: str,
     discharge_date: date,
     patient_type: str,
-    final_codes: list
+    final_codes: list,
+    *, claim_context: Optional[dict] = None,
 ) -> DRGResult:
     """Group an encounter using its finalised medical codes."""
 
@@ -194,8 +196,15 @@ def group_final_codes(
     validate_patient_type(patient_type)
 
     principal_dx, secondary, procedures = extract_all_grouping_codes(enc_id, final_codes)
+    principal = next(item for item in final_codes if item.encounter_id == enc_id and item.code_type == "ICD-10-CM" and item.seq == 1)
+    secondary_items = [item for item in final_codes if item.encounter_id == enc_id and item.code_type == "ICD-10-CM" and item.seq != 1]
     try:
-        drg_code = MSDRGrouper().group(principal_dx, secondary, procedures, discharge_date)
+        drg_code = MSDRGrouper().group(
+            principal_dx, secondary, procedures, discharge_date,
+            diagnosis_poa=getattr(principal, "poa", None),
+            secondary_poa=[getattr(item, "poa", None) for item in secondary_items],
+            **(claim_context or {}),
+        )
     except ValueError as exc:
         raise DRGGroupingError(str(exc)) from exc
     period = "OCT" if discharge_date.month >= 10 else "APR"

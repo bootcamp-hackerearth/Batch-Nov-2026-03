@@ -38,7 +38,7 @@
     {"name": "Close query", "request": {"method": "POST", "url": "{{base}}/queries/{{query_id}}/close"}},
     {"name": "Update encounter", "request": {"method": "PUT", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"payer\":\"Demo payer\"}"}, "url": "{{base}}/encounters/{{enc_id}}"}},
     {"name": "Finalise encounter (replace with valid seeded codes)", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"final_codes\":[{\"code\":\"J189\",\"type\":\"dx\",\"seq\":1,\"poa\":\"Y\"},{\"code\":\"0BB38ZX\",\"type\":\"px\",\"seq\":2}]}"}, "url": "{{base}}/encounters/{{enc_id}}/finalise"}},
-    {"name": "Group encounter", "request": {"method": "POST", "url": "{{base}}/encounters/{{enc_id}}/group"}},
+    {"name": "Group encounter", "request": {"method": "POST", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"age\":65,\"sex\":2,\"discharge_status\":1}"}, "url": "{{base}}/encounters/{{enc_id}}/group"}},
     {"name": "Audit sample", "request": {"method": "GET", "url": "{{base}}/audit/sample"}},
     {"name": "Delete encounter", "request": {"method": "DELETE", "url": "{{base}}/encounters/{{enc_id}}"}},
     {"name": "CORS preflight", "request": {"method": "OPTIONS", "header": [{"key": "Origin", "value": "http://localhost:5001"}, {"key": "Access-Control-Request-Method", "value": "GET"}], "url": "{{base}}/health"}}
