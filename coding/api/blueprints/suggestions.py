@@ -1,8 +1,8 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from flask import Blueprint, current_app, jsonify, request
 from ..extensions import db
-from ..models import EncounterModel, SuggestionModel
+from ..models import EncounterModel, SuggestionModel, QueryModel
 bp = Blueprint("suggestions", __name__)
 @bp.post("/suggestions/<sugg_id>/decision")
 def decision(sugg_id):
@@ -37,8 +37,17 @@ def suggest(enc_id):
                 system=cand.get("system",""); typ="px" if "PCS" in system else "dx"
                 row=SuggestionModel(sugg_id=str(uuid4()),enc_id=e.enc_id,code=cand["code"],code_set_id=cand["code_set_id"],type=typ,confidence=cand["confidence"],evidence_note_id=note.note_id,evidence_sentence_no=sentence_no,evidence_text=evidence,status=check_confidence(cand["confidence"]))
                 db.session.add(row);made.append(row)
+                if row.status == "queried":
+                    now = datetime.now(timezone.utc).replace(tzinfo=None)
+                    db.session.add(QueryModel(
+                        query_id=str(uuid4()), enc_id=e.enc_id,
+                        question=f"Please clarify documentation supporting {row.code}: {evidence}",
+                        options=["confirmed", "not confirmed", "other", "clinically undetermined"],
+                        status="open", created_at=now, due_at=now + timedelta(hours=48),
+                    ))
         if request.args.get("simulate_error")=="true" and current_app.testing:raise RuntimeError("Simulated transaction failure")
-        if made:e.status="suggested"
+        if made:
+            e.status = "queried" if any(x.status == "queried" for x in made) else "suggested"
         db.session.commit()
     except Exception as exc:
         db.session.rollback()
