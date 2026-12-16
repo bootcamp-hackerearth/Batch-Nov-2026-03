@@ -8,6 +8,7 @@ from coding import models
 from coding.api.encounters import encounter_bp
 from coding.api.suggestions import suggestion_bp
 from coding.api.worklist import worklist_bp
+from coding.api.queries import query_bp
 
 
 def create_app(test_config=None):
@@ -38,5 +39,6 @@ def create_app(test_config=None):
     app.register_blueprint(encounter_bp)
     app.register_blueprint(suggestion_bp)
     app.register_blueprint(worklist_bp)
+    app.register_blueprint(query_bp)
 
     return app

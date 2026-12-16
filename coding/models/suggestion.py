@@ -142,7 +142,24 @@ class QueryModel(db.Model):
             hours=QUERY_DUE_HOURS
         )
     )
+    sugg_id = db.Column(
+        db.String(36),
+        db.ForeignKey("suggestion.sugg_id"),
+        nullable=True,
+        index=True
+    )
 
+    clinician_id = db.Column(
+        db.String(100),
+        nullable=True
+    )
+
+    responded_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
+
+    suggestion = db.relationship("SuggestionModel")
     encounter = db.relationship("EncounterModel")
 
     __table_args__ = (

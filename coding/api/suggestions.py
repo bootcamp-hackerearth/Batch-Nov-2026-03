@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request
+﻿from flask import Blueprint, jsonify, request
 from datetime import datetime, timezone
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -189,6 +189,7 @@ def generate_suggestions(enc_id):
 
                 query = QueryModel(
                     enc_id=encounter.enc_id,
+                    sugg_id=suggestion.sugg_id,
                     question=(
                         "Please clarify the clinical finding "
                         f"associated with suggested code "
