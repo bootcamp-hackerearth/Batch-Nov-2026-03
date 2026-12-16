@@ -1,7 +1,11 @@
 """SQLAlchemy models for the eight Sprint 2 entities."""
 from .extensions import db
 from sqlalchemy import CheckConstraint
-from sqlalchemy.dialects.mysql import MEDIUMTEXT
+from sqlalchemy.dialects.mysql import CHAR, MEDIUMTEXT
+
+# UUID identifiers are stored as CHAR(36) in MySQL. Keep SQLite test schemas
+# portable while preserving the production schema's physical type.
+UUID = CHAR(36).with_variant(db.String(36), "sqlite")
 
 class CodeSetModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "code_set"
@@ -25,7 +29,7 @@ class CodeModel(db.Model):  # type: ignore[name-defined]
 
 class EncounterModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "encounter"
-    enc_id = db.Column(db.String(36), primary_key=True)
+    enc_id = db.Column(UUID, primary_key=True)
     patient_ref = db.Column(db.String(128), nullable=False)
     setting = db.Column(db.String(16), nullable=False)
     admit_date = db.Column(db.Date)
@@ -43,8 +47,8 @@ class EncounterModel(db.Model):  # type: ignore[name-defined]
 
 class NoteModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "note"
-    note_id = db.Column(db.String(36), primary_key=True)
-    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
+    note_id = db.Column(UUID, primary_key=True)
+    enc_id = db.Column(UUID, db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
     author_role = db.Column(db.String(16), nullable=False)
     text = db.Column(MEDIUMTEXT().with_variant(db.Text, "sqlite"), nullable=False)
     signed_at = db.Column(db.DateTime, nullable=False)
@@ -55,16 +59,16 @@ class NoteModel(db.Model):  # type: ignore[name-defined]
 
 class SuggestionModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "suggestion"
-    sugg_id = db.Column(db.String(36), primary_key=True)
-    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
+    sugg_id = db.Column(UUID, primary_key=True)
+    enc_id = db.Column(UUID, db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
     code = db.Column(db.String(16), nullable=False)
     code_set_id = db.Column(db.String(32), db.ForeignKey("code_set.code_set_id"), nullable=False)
     type = db.Column(db.String(4), nullable=False)
     confidence = db.Column(db.Numeric(4,3), nullable=False)
-    evidence_note_id = db.Column(db.String(36), db.ForeignKey("note.note_id", ondelete="CASCADE"), nullable=False)
+    evidence_note_id = db.Column(UUID, db.ForeignKey("note.note_id", ondelete="CASCADE"), nullable=False)
     evidence_sentence_no = db.Column(db.Integer, nullable=False)
     evidence_text = db.Column(db.Text, nullable=False)
-    status = db.Column(db.String(16), nullable=False, default="pending")
+    status = db.Column(db.String(16), nullable=False, default="pending", server_default="pending")
     __table_args__ = (
         db.ForeignKeyConstraint(["code_set_id", "code"], ["code.code_set_id", "code.code"]),
         CheckConstraint("type IN ('dx','px')"), CheckConstraint("confidence >= 0 AND confidence <= 1"),
@@ -77,8 +81,8 @@ class SuggestionModel(db.Model):  # type: ignore[name-defined]
 
 class QueryModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "query"
-    query_id = db.Column(db.String(36), primary_key=True)
-    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
+    query_id = db.Column(UUID, primary_key=True)
+    enc_id = db.Column(UUID, db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
     question = db.Column(db.Text, nullable=False)
     options = db.Column(db.JSON, nullable=False)
     response = db.Column(db.Text)
@@ -91,7 +95,7 @@ class QueryModel(db.Model):  # type: ignore[name-defined]
 
 class FinalCodeModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "final_code"
-    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), primary_key=True)
+    enc_id = db.Column(UUID, db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), primary_key=True)
     seq = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(16), nullable=False)
     type = db.Column(db.String(4), nullable=False)
@@ -102,7 +106,7 @@ class FinalCodeModel(db.Model):  # type: ignore[name-defined]
 
 class DRGResultModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "drg_result"
-    enc_id = db.Column(db.String(36), db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), primary_key=True)
+    enc_id = db.Column(UUID, db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), primary_key=True)
     drg_code = db.Column(db.String(8), nullable=False)
     drg_version = db.Column(db.String(32), nullable=False)
     grouped_at = db.Column(db.DateTime, nullable=False)
