@@ -1,0 +1,5 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters/f3fc3fd8-f1a2-4600-8861-c759428c3eaf/suggest
+method: POST
+order: 31000

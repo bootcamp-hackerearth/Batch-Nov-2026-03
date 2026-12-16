@@ -1,0 +1,8 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/audit/monthly?year=2026&month=12
+method: GET
+queryParams:
+  year: "2026"
+  month: "12"
+order: 29000

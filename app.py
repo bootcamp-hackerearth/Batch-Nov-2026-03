@@ -1,3 +1,4 @@
+from coding.api.audit import audit_bp
 from coding.api.grouping import grouping_bp
 from coding.api.finalisation import finalisation_bp
 from coding.api.queries import query_bp
@@ -38,6 +39,7 @@ def create_app():
     app.register_blueprint(query_bp)
     app.register_blueprint(finalisation_bp)
     app.register_blueprint(grouping_bp)
+    app.register_blueprint(audit_bp)
 
     @app.get("/")
     def home():

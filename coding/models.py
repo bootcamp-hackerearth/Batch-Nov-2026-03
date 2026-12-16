@@ -41,6 +41,8 @@ class Encounter(db.Model):
     dos = db.Column(db.Date)
     payer = db.Column(db.String(100))
     status = db.Column(db.String(20), default="open", nullable=False)
+    initial_drg_code = db.Column(db.String(10), nullable=True)
+    finalised_at = db.Column(db.DateTime, nullable=True)
 
 
 class Note(db.Model):

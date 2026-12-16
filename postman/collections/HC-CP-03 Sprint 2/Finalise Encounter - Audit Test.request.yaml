@@ -1,0 +1,40 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:5000/api/v1/encounters/f3fc3fd8-f1a2-4600-8861-c759428c3eaf/finalise
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"codes\": [\r
+
+    \        {\r
+
+    \            \"code\": \"K3530\",\r
+
+    \            \"type\": \"dx\",\r
+
+    \            \"seq\": 1,\r
+
+    \            \"poa\": \"Y\",\r
+
+    \            \"is_principal\": true\r
+
+    \        },\r
+
+    \        {\r
+
+    \            \"code\": \"0DTJ4ZZ\",\r
+
+    \            \"type\": \"px\",\r
+
+    \            \"seq\": 2,\r
+
+    \            \"is_principal\": false\r
+
+    \        }\r
+
+    \    ]\r
+
+    }"
+order: 32000

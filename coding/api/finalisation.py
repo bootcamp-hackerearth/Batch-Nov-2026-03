@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from flask import Blueprint, jsonify, request
 from sqlalchemy import or_
@@ -94,9 +95,7 @@ def finalise(enc_id):
                 raise FinalisationError("Invalid POA indicator")
 
             if code_type == "px" and poa is not None:
-                raise FinalisationError(
-                    "Procedure codes cannot have POA"
-                )
+                raise FinalisationError("Procedure codes cannot have POA")
 
             code = code.replace(".", "").strip().upper()
 
@@ -162,6 +161,9 @@ def finalise(enc_id):
 
         db.session.add_all(final_codes)
         encounter.status = target.status
+        encounter.finalised_at = datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None)
 
         db.session.commit()
 

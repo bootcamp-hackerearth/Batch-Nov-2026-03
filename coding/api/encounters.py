@@ -2,6 +2,11 @@ from datetime import date, datetime, timezone
 from flask import Blueprint, jsonify, request
 from extensions import db
 from coding.models import Encounter, Note
+from coding.audit.sample import (
+    get_reference_weight_lookup,
+    validate_drg_weight
+)
+
 
 encounter_bp = Blueprint(
     "encounters",
@@ -31,6 +36,24 @@ def create_encounter():
     if setting == "outpatient" and not data.get("dos"):
         return jsonify({"error": "Date of service is required"}), 422
 
+    initial_drg_code = data.get("initial_drg_code")
+
+    if initial_drg_code is not None:
+        if setting != "inpatient":
+            return jsonify({
+                "error": "Initial DRG requires an inpatient encounter"
+            }), 422
+
+        if (
+            not isinstance(initial_drg_code, str)
+            or len(initial_drg_code) != 3
+            or not initial_drg_code.isascii()
+            or not initial_drg_code.isdigit()
+        ):
+            return jsonify({
+                "error": "Initial DRG must be a three-digit code"
+            }), 422
+
     notes = data.get("notes", [])
 
     if not isinstance(notes, list):
@@ -47,8 +70,19 @@ def create_encounter():
             dos=date.fromisoformat(data["dos"])
             if data.get("dos") else None,
             payer=data.get("payer"),
+            initial_drg_code=initial_drg_code,
             status="open"
         )
+
+        if initial_drg_code is not None:
+            lookup = get_reference_weight_lookup()
+
+            weight = lookup(
+                initial_drg_code,
+                encounter.discharge_date
+            )
+
+            validate_drg_weight(weight)
 
         db.session.add(encounter)
         db.session.flush()

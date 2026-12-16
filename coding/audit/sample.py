@@ -1,6 +1,7 @@
 import math
 import random
 import logging
+from pathlib import Path
 from dataclasses import dataclass
 from datetime import date
 from typing import Callable
@@ -245,3 +246,11 @@ def group_and_check_audit(
             audit.final_weight
         )
     }
+
+def get_reference_weight_lookup():
+    from coding.reference.drg_loader import load_drg
+
+    data_dir = Path(__file__).resolve().parents[2] / "data"
+    drg_sets = load_drg(data_dir)
+
+    return build_drg_weight_lookup(drg_sets)
