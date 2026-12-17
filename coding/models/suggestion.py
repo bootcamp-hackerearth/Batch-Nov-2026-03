@@ -159,6 +159,21 @@ class QueryModel(db.Model):
         nullable=True
     )
 
+    escalated_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
+
+    advisor_notification_status = db.Column(
+        db.String(20),
+        nullable=True
+    )
+
+    advisor_notified_at = db.Column(
+        db.DateTime,
+        nullable=True
+    )
+
     suggestion = db.relationship("SuggestionModel")
     encounter = db.relationship("EncounterModel")
 
@@ -170,6 +185,27 @@ class QueryModel(db.Model):
         db.CheckConstraint(
             "due_at >= created_at",
             name="ck_query_due_date"
+        ),
+        db.CheckConstraint(
+            "advisor_notification_status IS NULL OR "
+            "advisor_notification_status IN ('pending', 'delivered')",
+            name="ck_query_notification_status"
+        ),
+        db.CheckConstraint(
+            "escalated_at IS NULL OR escalated_at >= due_at",
+            name="ck_query_escalation_time"
+        ),
+        db.CheckConstraint(
+            "(advisor_notification_status IS NULL "
+            "AND advisor_notified_at IS NULL) OR "
+            "(advisor_notification_status IS NOT NULL "
+            "AND escalated_at IS NOT NULL AND "
+            "((advisor_notification_status = 'pending' "
+            "AND advisor_notified_at IS NULL) OR "
+            "(advisor_notification_status = 'delivered' "
+            "AND advisor_notified_at IS NOT NULL "
+            "AND advisor_notified_at >= escalated_at)))",
+            name="ck_query_notification_consistency"
         ),
         db.Index(
             "ix_query_encounter_status",

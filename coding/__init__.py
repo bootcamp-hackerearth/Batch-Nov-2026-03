@@ -13,6 +13,7 @@ from coding.api.queries import query_bp
 from coding.api.finalisation import finalisation_bp
 from coding.api.grouping import grouping_bp
 from coding.api.audit import audit_bp
+from coding.routing.escalation_cli import escalate_queries_command
 
 
 def create_app(test_config=None):
@@ -47,5 +48,7 @@ def create_app(test_config=None):
     app.register_blueprint(finalisation_bp)
     app.register_blueprint(grouping_bp)
     app.register_blueprint(audit_bp)
+
+    app.cli.add_command(escalate_queries_command)
 
     return app

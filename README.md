@@ -69,3 +69,6 @@ The script accepts the following arguments:
 - **Suggestion method:** Rules are used for this sprint. Future sprints may adopt a hybrid rules and text-model approach.
 - **Confidence threshold:** The auto-suggestion versus manual-review threshold is `0.80`.
 - **Licensed codes:** CPT is omitted because its licensed code set is not provided.
+## Sprint 2 Documentation
+
+- [R03 - Clinical Query Escalation](docs/query_escalation.md)

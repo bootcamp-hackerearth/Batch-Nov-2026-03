@@ -1,5 +1,5 @@
-from flask import Blueprint, jsonify, request
-from sqlalchemy import func
+﻿from flask import Blueprint, jsonify, request
+from sqlalchemy import func, or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from coding.extensions import db
@@ -27,6 +27,7 @@ def get_worklist():
     )
 
     if status not in valid_statuses:
+
         return jsonify({
             "error": "Invalid suggestion status"
         }), 422
@@ -52,7 +53,11 @@ def get_worklist():
                     QueryModel.query_id
                 ).label("open_queries")
             )
-            .where(QueryModel.status == "open")
+            .where(
+                QueryModel.status.in_(
+                    ["open", "escalated"]
+                )
+            )
             .group_by(QueryModel.enc_id)
             .subquery()
         )
@@ -60,12 +65,14 @@ def get_worklist():
         statement = (
             db.select(
                 EncounterModel.enc_id,
-                suggestion_counts.c.suggestion_count,
+                func.coalesce(
+                    suggestion_counts.c.suggestion_count, 0
+                ).label("suggestion_count"),
                 func.coalesce(
                     query_counts.c.open_queries, 0
                 ).label("open_queries")
             )
-            .join(
+            .outerjoin(
                 suggestion_counts,
                 EncounterModel.enc_id
                 == suggestion_counts.c.enc_id
@@ -76,7 +83,25 @@ def get_worklist():
                 == query_counts.c.enc_id
             )
             .where(EncounterModel.status != "final")
-            .order_by(EncounterModel.enc_id)
+        )
+
+        if status == "queried":
+
+            statement = statement.where(
+                or_(
+                    suggestion_counts.c.suggestion_count > 0,
+                    query_counts.c.open_queries > 0
+                )
+            )
+
+        else:
+
+            statement = statement.where(
+                suggestion_counts.c.suggestion_count > 0
+            )
+
+        statement = statement.order_by(
+            EncounterModel.enc_id
         )
 
         rows = db.session.execute(statement).all()
@@ -93,6 +118,7 @@ def get_worklist():
         return jsonify(result), 200
 
     except SQLAlchemyError:
+
         db.session.rollback()
 
         return jsonify({

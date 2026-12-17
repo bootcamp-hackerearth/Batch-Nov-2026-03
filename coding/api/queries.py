@@ -7,6 +7,7 @@ from coding.extensions import db
 from coding.models.encounter import EncounterModel
 from coding.models.suggestion import QueryModel, utc_now
 from config import QUERY_DUE_HOURS
+from coding.routing.escalation import escalate_overdue_queries
 
 
 query_bp = Blueprint(
@@ -208,6 +209,157 @@ def respond_to_query(query_id):
         }), 200
 
     except SQLAlchemyError:
+        db.session.rollback()
+
+        return jsonify({
+            "error": "Database operation failed"
+        }), 500
+
+
+@query_bp.post("/queries/escalate")
+def escalate_queries():
+
+    try:
+
+        escalated_ids = escalate_overdue_queries()
+
+        result = {
+            "escalated_count": len(escalated_ids),
+            "escalated_query_ids": escalated_ids,
+            "notifications_queued": len(escalated_ids)
+        }
+
+        db.session.commit()
+
+        return jsonify(result), 200
+
+    except SQLAlchemyError:
+
+        db.session.rollback()
+
+        return jsonify({
+            "error": "Database operation failed"
+        }), 500
+
+
+@query_bp.get("/advisor/notifications")
+def advisor_notifications():
+
+    status = request.args.get("status", "pending")
+
+    if status not in ("pending", "delivered", "all"):
+
+        return jsonify({
+            "error": "Invalid notification status"
+        }), 422
+
+    try:
+
+        statement = db.select(QueryModel).where(
+            QueryModel.advisor_notification_status.is_not(None)
+        )
+
+        if status != "all":
+
+            statement = statement.where(
+                QueryModel.advisor_notification_status == status
+            )
+
+        statement = statement.order_by(
+            QueryModel.escalated_at,
+            QueryModel.query_id
+        )
+
+        queries = db.session.execute(
+            statement
+        ).scalars().all()
+
+        result = []
+
+        for query in queries:
+
+            result.append({
+                "query_id": query.query_id,
+                "enc_id": query.enc_id,
+                "query_status": query.status,
+                "notification_status":
+                    query.advisor_notification_status,
+                "due_at":
+                    query.due_at.isoformat() + "Z",
+                "escalated_at":
+                    query.escalated_at.isoformat() + "Z"
+                    if query.escalated_at else None,
+                "advisor_notified_at":
+                    query.advisor_notified_at.isoformat() + "Z"
+                    if query.advisor_notified_at else None,
+                "requires_action":
+                    query.status == "escalated"
+            })
+
+        return jsonify(result), 200
+
+    except SQLAlchemyError:
+
+        db.session.rollback()
+
+        return jsonify({
+            "error": "Database operation failed"
+        }), 500
+
+
+@query_bp.post("/advisor/notifications/<query_id>/acknowledge")
+def acknowledge_notification(query_id):
+
+    try:
+
+        query = db.session.execute(
+            db.select(QueryModel)
+            .where(QueryModel.query_id == query_id)
+            .with_for_update()
+        ).scalar_one_or_none()
+
+        if query is None:
+
+            return jsonify({
+                "error": "Query not found"
+            }), 404
+
+        if (
+            query.escalated_at is None
+            or query.advisor_notification_status is None
+        ):
+
+            return jsonify({
+                "error": "No escalation notification exists"
+            }), 422
+
+        if query.advisor_notification_status == "pending":
+
+            acknowledged_at = utc_now()
+
+            if acknowledged_at < query.escalated_at:
+
+                return jsonify({
+                    "error": "Invalid acknowledgment timestamp"
+                }), 409
+
+            query.advisor_notification_status = "delivered"
+            query.advisor_notified_at = acknowledged_at
+
+        result = {
+            "query_id": query.query_id,
+            "notification_status":
+                query.advisor_notification_status,
+            "advisor_notified_at":
+                query.advisor_notified_at.isoformat() + "Z"
+        }
+
+        db.session.commit()
+
+        return jsonify(result), 200
+
+    except SQLAlchemyError:
+
         db.session.rollback()
 
         return jsonify({
