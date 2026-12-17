@@ -23,7 +23,10 @@ from coding.models.drg import (
     DRGRuleModel,
     DRGResultModel,
 )
-
+from coding.models.audit import (
+    AuditRecordModel,
+    AuditRunModel,
+)
 __all__ = [
     "CodeSetModel",
     "CodeModel",
@@ -36,4 +39,6 @@ __all__ = [
     "DRGCodeModel",
     "DRGRuleModel",
     "DRGResultModel",
+    "AuditRecordModel",
+    "AuditRunModel",
 ]

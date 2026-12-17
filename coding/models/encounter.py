@@ -1,3 +1,4 @@
+
 from uuid import uuid4
 
 from coding.extensions import db
@@ -23,6 +24,17 @@ class EncounterModel(db.Model):
     admit_date = db.Column(db.Date)
     discharge_date = db.Column(db.Date)
     dos = db.Column(db.Date)
+
+    finalised_at = db.Column(
+        db.DateTime,
+        nullable=True,
+        index=True
+    )
+
+    finalised_by = db.Column(
+        db.String(100),
+        nullable=True
+    )
 
     payer = db.Column(
         db.String(100), nullable=False

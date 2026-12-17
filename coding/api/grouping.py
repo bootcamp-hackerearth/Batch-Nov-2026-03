@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from coding.extensions import db
+from coding.audit.service import evaluate_final_drg
 
 from coding.models.encounter import EncounterModel
 from coding.models.final_code import FinalCodeModel
@@ -124,6 +125,11 @@ def group_encounter(enc_id):
         )
 
         db.session.add(result)
+
+        evaluate_final_drg(
+            encounter,
+            grouping_result
+        )
 
         response = {
             "drg_code": grouping_result["drg_code"],

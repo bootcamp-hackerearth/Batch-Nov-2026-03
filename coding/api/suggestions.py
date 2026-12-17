@@ -1,8 +1,9 @@
-﻿from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request
 from datetime import datetime, timezone
 from sqlalchemy.exc import SQLAlchemyError
 
 from coding.extensions import db
+from coding.audit.service import capture_initial_drg
 from coding.models.encounter import EncounterModel
 from coding.models.suggestion import SuggestionModel, QueryModel
 
@@ -189,7 +190,7 @@ def generate_suggestions(enc_id):
 
                 query = QueryModel(
                     enc_id=encounter.enc_id,
-                    sugg_id=suggestion.sugg_id,
+                    suggestion=suggestion,
                     question=(
                         "Please clarify the clinical finding "
                         f"associated with suggested code "
@@ -208,6 +209,12 @@ def generate_suggestions(enc_id):
             )
 
         db.session.flush()
+
+        if saved_suggestions:
+            capture_initial_drg(
+                encounter,
+                saved_suggestions
+            )
 
         result = [
             serialize_suggestion(item)

@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import SQLAlchemyError
+from datetime import datetime, timezone
 
 from coding.extensions import db
 from coding.models.encounter import EncounterModel
@@ -32,6 +33,19 @@ def finalise_encounter(enc_id):
         return jsonify({
             "error": "At least one final code is required"
         }), 422
+
+    coder_id = data.get("coder_id")
+
+    if (
+        not isinstance(coder_id, str)
+        or not coder_id.strip()
+        or len(coder_id.strip()) > 100
+    ):
+        return jsonify({
+            "error": "Valid coder_id is required"
+        }), 422
+
+    coder_id = coder_id.strip()
 
     try:
 
@@ -223,6 +237,10 @@ def finalise_encounter(enc_id):
         # 8. Mark encounter as final
 
         encounter.status = "final"
+        encounter.finalised_by = coder_id
+        encounter.finalised_at = datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None)
 
         db.session.commit()
 

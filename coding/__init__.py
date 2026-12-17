@@ -12,6 +12,7 @@ from coding.api.worklist import worklist_bp
 from coding.api.queries import query_bp
 from coding.api.finalisation import finalisation_bp
 from coding.api.grouping import grouping_bp
+from coding.api.audit import audit_bp
 
 
 def create_app(test_config=None):
@@ -45,5 +46,6 @@ def create_app(test_config=None):
     app.register_blueprint(query_bp)
     app.register_blueprint(finalisation_bp)
     app.register_blueprint(grouping_bp)
+    app.register_blueprint(audit_bp)
 
     return app

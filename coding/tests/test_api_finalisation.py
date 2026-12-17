@@ -17,6 +17,7 @@ QUERY_ID = "TEST-QUERY-001"
 URL = f"/api/v1/encounters/{ENC_ID}/finalise"
 
 VALID_CODES = {
+    "coder_id": "TEST-CODER",
     "codes": [
         {
             "code": "J189",
@@ -285,6 +286,7 @@ def test_unresolved_suggestion(client, status):
 def test_invalid_code(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "INVALID123",
@@ -303,6 +305,7 @@ def test_invalid_code(client):
 def test_non_billable_code(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "J18",
@@ -321,6 +324,7 @@ def test_non_billable_code(client):
 def test_missing_poa(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "J189",
@@ -339,6 +343,7 @@ def test_missing_poa(client):
 def test_invalid_poa(client, poa):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "J189",
@@ -357,6 +362,7 @@ def test_invalid_poa(client, poa):
 def test_procedure_at_sequence_one(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "0DTJ4ZZ",
@@ -375,6 +381,7 @@ def test_procedure_at_sequence_one(client):
 def test_duplicate_codes(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "J189",
@@ -398,6 +405,7 @@ def test_duplicate_codes(client):
 def test_invalid_code_type(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "J189",
@@ -416,6 +424,7 @@ def test_invalid_code_type(client):
 def test_diagnosis_and_procedure(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "K3530",
@@ -454,6 +463,7 @@ def test_diagnosis_and_procedure(client):
 def test_procedure_with_poa(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "K3530",
@@ -478,6 +488,7 @@ def test_procedure_with_poa(client):
 def test_invalid_codes_list(client, codes):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": codes
     })
 
@@ -490,6 +501,7 @@ def test_invalid_codes_list(client, codes):
 def test_invalid_code_entry(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": ["J189"]
     })
 
@@ -532,6 +544,7 @@ def test_expired_reference_code(client):
 def test_code_normalisation(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": " j18.9 ",
@@ -565,6 +578,7 @@ def test_outpatient_without_poa(client):
     db.session.commit()
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "J189",
@@ -587,6 +601,7 @@ def test_outpatient_without_poa(client):
 def test_no_partial_finalisation(client):
 
     response = client.post(URL, json={
+        "coder_id": "TEST-CODER",
         "codes": [
             {
                 "code": "J189",
@@ -608,3 +623,59 @@ def test_no_partial_finalisation(client):
     query = db.session.get(QueryModel, QUERY_ID)
 
     assert query.status == "answered"
+
+
+# 22. Missing finalising coder
+
+def test_missing_coder_id(client):
+
+    response = client.post(URL, json={
+        "codes": VALID_CODES["codes"]
+    })
+
+    assert response.status_code == 422
+    assert "coder_id" in response.get_json()["error"]
+    assert_not_finalised()
+
+
+# 23. Invalid finalising coder
+
+@pytest.mark.parametrize(
+    "coder_id",
+    [None, "", "   ", 123, True, "A" * 101]
+)
+def test_invalid_coder_id(client, coder_id):
+
+    response = client.post(URL, json={
+        "coder_id": coder_id,
+        "codes": VALID_CODES["codes"]
+    })
+
+    assert response.status_code == 422
+    assert "coder_id" in response.get_json()["error"]
+    assert_not_finalised()
+
+    encounter = db.session.get(EncounterModel, ENC_ID)
+
+    assert encounter.finalised_by is None
+    assert encounter.finalised_at is None
+
+
+# 24. Finalising coder identity and timestamp
+
+def test_finalising_coder_identity(client):
+
+    response = client.post(URL, json={
+        "coder_id": "  CODER-001  ",
+        "codes": VALID_CODES["codes"]
+    })
+
+    assert response.status_code == 200
+
+    db.session.expire_all()
+
+    encounter = db.session.get(EncounterModel, ENC_ID)
+
+    assert encounter.status == "final"
+    assert encounter.finalised_by == "CODER-001"
+    assert encounter.finalised_at is not None
