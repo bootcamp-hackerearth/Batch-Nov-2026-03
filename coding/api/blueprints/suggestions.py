@@ -3,6 +3,7 @@ from uuid import uuid4
 from flask import Blueprint, current_app, jsonify, request
 from ..extensions import db
 from ..models import EncounterModel, SuggestionModel, QueryModel
+from ..services.workflow import refresh_encounter_status
 bp = Blueprint("suggestions", __name__)
 @bp.post("/suggestions/<sugg_id>/decision")
 def decision(sugg_id):
@@ -13,7 +14,7 @@ def decision(sugg_id):
     if s.status != "pending": return jsonify(error="Suggestion is not pending"), 409
     s.status = data["decision"]
     e = db.session.get(EncounterModel, s.enc_id)
-    if not any(x.status == "pending" for x in e.suggestions) and not any(q.status in ("open","escalated") for q in e.queries): e.status = "coded"
+    refresh_encounter_status(e)
     db.session.commit(); return jsonify(s.to_dict())
 
 @bp.post("/encounters/<enc_id>/suggest")
@@ -27,7 +28,7 @@ def suggest(enc_id):
     e=db.session.get(EncounterModel,enc_id)
     if e is None:return jsonify(error="Encounter not found"),404
     if e.status in ("final","grouped"):return jsonify(error="Encounter is already final"),409
-    sets=load_icd10(Path("data")); classifier=CodeSuggestionClassifier(); made=[]
+    sets=load_icd10(Path("data")); classifier=CodeSuggestionClassifier(); made=[]; made_queries=[]
     try:
         for note in e.notes:
             sentences=split_sentences(note.text)
@@ -39,12 +40,14 @@ def suggest(enc_id):
                 db.session.add(row);made.append(row)
                 if row.status == "queried":
                     now = datetime.now(timezone.utc).replace(tzinfo=None)
-                    db.session.add(QueryModel(
-                        query_id=str(uuid4()), enc_id=e.enc_id,
+                    query = QueryModel(
+                        query_id=str(uuid4()), enc_id=e.enc_id, sugg_id=row.sugg_id,
                         question=f"Please clarify documentation supporting {row.code}: {evidence}",
                         options=["confirmed", "not confirmed", "other", "clinically undetermined"],
                         status="open", created_at=now, due_at=now + timedelta(hours=48),
-                    ))
+                    )
+                    db.session.add(query)
+                    made_queries.append(query)
         if request.args.get("simulate_error")=="true" and current_app.testing:raise RuntimeError("Simulated transaction failure")
         if made:
             e.status = "queried" if any(x.status == "queried" for x in made) else "suggested"
@@ -53,4 +56,4 @@ def suggest(enc_id):
         db.session.rollback()
         if str(exc)=="Simulated transaction failure":return jsonify(error="Simulated rollback"),500
         raise
-    return jsonify(enc_id=enc_id,suggestions=[x.to_dict() for x in made])
+    return jsonify(enc_id=enc_id,suggestions=[x.to_dict() for x in made],queries=[x.to_dict() for x in made_queries])

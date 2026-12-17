@@ -83,6 +83,9 @@ class QueryModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "query"
     query_id = db.Column(UUID, primary_key=True)
     enc_id = db.Column(UUID, db.ForeignKey("encounter.enc_id", ondelete="CASCADE"), nullable=False)
+    # Automatic queries point to the suggestion that needs clarification.
+    # Manually created queries leave this nullable field empty.
+    sugg_id = db.Column(UUID, db.ForeignKey("suggestion.sugg_id", ondelete="SET NULL"), unique=True)
     question = db.Column(db.Text, nullable=False)
     options = db.Column(db.JSON, nullable=False)
     response = db.Column(db.Text)
@@ -91,7 +94,7 @@ class QueryModel(db.Model):  # type: ignore[name-defined]
     due_at = db.Column(db.DateTime, nullable=False)
     __table_args__ = (CheckConstraint("status IN ('open','answered','escalated','closed')"),)
     encounter = db.relationship("EncounterModel", back_populates="queries")
-    def to_dict(self): return {"query_id": self.query_id, "enc_id": self.enc_id, "question": self.question, "options": self.options, "response": self.response, "status": self.status, "created_at": self.created_at.isoformat(), "due_at": self.due_at.isoformat()}
+    def to_dict(self): return {"query_id": self.query_id, "enc_id": self.enc_id, "sugg_id": self.sugg_id, "question": self.question, "options": self.options, "response": self.response, "status": self.status, "created_at": self.created_at.isoformat(), "due_at": self.due_at.isoformat()}
 
 class FinalCodeModel(db.Model):  # type: ignore[name-defined]
     __tablename__ = "final_code"

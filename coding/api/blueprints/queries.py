@@ -2,7 +2,8 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from flask import Blueprint, jsonify, request
 from ..extensions import db
-from ..models import EncounterModel, QueryModel
+from ..models import EncounterModel, QueryModel, SuggestionModel
+from ..services.workflow import refresh_encounter_status
 bp = Blueprint("queries", __name__)
 @bp.post("/encounters/<enc_id>/queries")
 def add_query(enc_id):
@@ -29,13 +30,21 @@ def respond(query_id):
 def escalate(query_id):
     q=db.session.get(QueryModel,query_id)
     if q is None:return jsonify(error="Query not found"),404
+    if q.status != "open":return jsonify(error=f"Only open queries can be escalated (current status: {q.status})"),409
     if datetime.now(timezone.utc).replace(tzinfo=None)<q.due_at:return jsonify(error="Query is not due"),409
-    q.status="escalated";db.session.commit();return jsonify(advisor_notified=True)
+    q.status="escalated"
+    refresh_encounter_status(q.encounter)
+    db.session.commit();return jsonify(advisor_notified=True, query=q.to_dict())
 @bp.post("/queries/<query_id>/close")
 def close(query_id):
     q=db.session.get(QueryModel,query_id)
     if q is None:return jsonify(error="Query not found"),404
     if q.status not in ("answered","escalated"):return jsonify(error="Query cannot be closed"),409
     q.status="closed"
-    if not any(x.status not in ("closed",) for x in q.encounter.queries):q.encounter.status="coded"
+    if q.sugg_id:
+        suggestion = db.session.get(SuggestionModel, q.sugg_id)
+        if suggestion is not None and suggestion.status == "queried":
+            # Clinical clarification is complete; coder review is still required.
+            suggestion.status = "pending"
+    refresh_encounter_status(q.encounter)
     db.session.commit();return jsonify(q.to_dict())
