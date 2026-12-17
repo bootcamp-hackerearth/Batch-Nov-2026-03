@@ -2,7 +2,7 @@
   "info": {
     "name": "HC-CP-03 FY2025 April Patient Demo",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "One exact POD 3 patient fixture (PAT-2025-1001), organized by the API headings in the technical design. Before starting, run flask reset-db --yes --seed-codes and start the Flask app. Create the encounter first. Suggested demo sequence: Encounter CRUD \u2192 Suggestions \u2192 Worklist/decisions \u2192 Query create/respond/close \u2192 Finalize \u2192 Group \u2192 Audit. The escalation success path requires an overdue query (48 hours). Every request has Postman test assertions for the expected response and key result fields. In a fresh run, escalation is expected to return 409 because its 48-hour deadline has not passed; the overdue 200 path is verified by the API acceptance test."
+    "description": "One exact POD 3 patient fixture (PAT-2025-1001), organized by the API headings in the technical design. Before starting, run flask reset-db --yes --seed-codes and start the Flask app. Create the encounter first. Suggested demo sequence: Encounter CRUD \u2192 Suggestions \u2192 Worklist/decisions \u2192 Query create/respond/close \u2192 Finalize \u2192 Group \u2192 Audit. The escalation success path requires an overdue query (48 hours). Every request has Postman test assertions for the expected response and key result fields. In a fresh run, escalation is expected to return 409 because its 48-hour deadline has not passed; the overdue 200 path is verified by the API acceptance test. Suggestion generation now flushes each suggestion before inserting its linked clarification query. The Generate suggestions request checks that every returned query references one of the returned suggestions; this remains valid when a new patient produces no low-confidence queries."
   },
   "variable": [
     {
@@ -205,7 +205,7 @@
       "item": [
         {
           "name": "Generate suggestions",
-          "description": "Stores the first generated suggestion ID for the decision request. Use a fresh encounter before rerunning.",
+          "description": "Stores generated suggestion IDs for the decision requests. Also verifies that every automatic low-confidence query references a suggestion created in the same response. Use a fresh encounter before rerunning.",
           "event": [
             {
               "listen": "test",
@@ -217,6 +217,8 @@
                   "for (let i = 1; i <= 6; i++) pm.collectionVariables.unset(`suggestion_id_${i}`);",
                   "suggestions.slice(0, 6).forEach((s, i) => pm.collectionVariables.set(`suggestion_id_${i + 1}`, s.sugg_id));",
                   "pm.test(\"suggestions generated\", () => pm.response.to.have.status(200));",
+                  "const generated = pm.response.json();",
+                  "pm.test(\"automatic queries reference generated suggestions\", () => pm.expect(generated.queries || []).to.satisfy(queries => queries.every(q => generated.suggestions.some(s => s.sugg_id === q.sugg_id))));",
                   "pm.test(\"suggestion evidence is present\", () => pm.expect(pm.response.json().suggestions).to.satisfy(rows => rows.every(s => s.evidence_sentence_no >= 1 && s.evidence_text.length > 0)));",
                   "pm.test(\"demo yields six suggestions\", () => pm.expect(pm.response.json().suggestions.length).to.eql(6));"
                 ]

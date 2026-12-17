@@ -482,6 +482,12 @@ def test_clarification_resolves_suggestion_to_coder_review(
     suggestion = generated.json["suggestions"][0]
     query = generated.json["queries"][0]
     assert query["sugg_id"] == suggestion["sugg_id"]
+    with app.app_context():
+        persisted_suggestion = db.session.get(SuggestionModel, suggestion["sugg_id"])
+        persisted_query = db.session.get(QueryModel, query["query_id"])
+        assert persisted_suggestion is not None
+        assert persisted_query is not None
+        assert persisted_query.sugg_id == persisted_suggestion.sugg_id
     assert api.get(f"/api/v1/encounters/{enc_id}").json["status"] == "queried"
 
     answered = api.post(

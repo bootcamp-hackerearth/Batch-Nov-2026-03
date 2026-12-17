@@ -85,6 +85,10 @@ def suggest(enc_id: str) -> ResponseReturnValue:
                     status=check_confidence(cand["confidence"]),
                 )
                 db.session.add(row)
+                # Persist the parent before adding its FK-dependent query. The
+                # ORM has no relationship edge for this nullable scalar FK, so
+                # relying on unit-of-work ordering can insert the query first.
+                db.session.flush()
                 made.append(row)
                 if row.status == "queried":
                     now = datetime.now(timezone.utc).replace(tzinfo=None)
