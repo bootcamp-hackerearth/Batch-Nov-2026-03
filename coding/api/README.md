@@ -24,7 +24,7 @@ All API routes use `/api/v1`.
 | POST | `/suggestions/<sugg_id>/decision` | Accept or reject a pending suggestion |
 | POST | `/encounters/<enc_id>/queries` | Create a query with at least two options; the API adds `other` and `clinically undetermined` |
 | POST | `/queries/<query_id>/response` | Record a response that matches an option |
-| POST | `/queries/<query_id>/escalate` | Escalate a query after its 48-hour due time |
+| POST | `/queries/<query_id>/escalate` | Escalate an open query after its 48-hour due time; other query states return `409` |
 | POST | `/queries/<query_id>/close` | Close an answered or escalated query |
 | POST | `/encounters/<enc_id>/finalise` | Validate and save final diagnosis and procedure codes |
 | POST | `/encounters/<enc_id>/group` | Assign an inpatient MS-DRG to a final encounter |
@@ -42,8 +42,10 @@ Malformed request data returns `400`; business-rule violations return `422`; inv
 2. Start the API with `.venv/bin/flask --app wsgi:app run --port 5000`.
 3. Run `.venv/bin/flask --app wsgi:app reset-db --yes --seed-codes` for a clean database with reference codes restored.
 4. Import `postman/HC-CP-03_Sprint2.postman_collection.json` into Postman. Set its `base` variable to `http://localhost:5000/api/v1`.
-5. Send Health, then the five `Create Patient` requests. Their JSON bodies use the encounter IDs, note IDs, dates, payers, and clinical notes from the POD 3 FY2025 April specification. The request bodies are also in `data/demo_encounters.json`.
-6. Send List encounters to confirm all five records. Finalize each patient with the specification's expected codes. For inpatients, the requests set diagnosis POA to `Y`.
-7. Group Patients 1–4 and compare DRG codes to the specification. Patient 5 is outpatient; its group request should return `422` because MS-DRG billing does not apply to outpatient encounters.
+5. Use the collection folders in design order: Health, create and read the single PAT-2025-1001 encounter, then run worklist, query, finalization, grouping, and audit requests. The create request contains this patient's exact encounter and clinical note details from the POD 3 FY2025 April specification.
+6. For the expected successful workflow, close open queries and resolve any pending suggestions before finalizing. The API keeps the encounter `queried` or `suggested` while work remains. The MS-DRG result for the fixture should be `322`.
+7. Run the collection with Postman's Collection Runner to execute its request tests. The fresh query escalation request expects `409` until its 48-hour due time has passed. The API acceptance test verifies the successful overdue escalation. Run deletion last if you want to verify that CRUD operation.
+
+Run the planned API acceptance cases with `.venv/bin/python -m pytest coding/tests/test_api_acceptance.py coding/tests/test_api_sprint2.py coding/tests/test_finalisation.py coding/tests/test_drg_rules.py -q`. The acceptance suite covers T-01 through T-08, rollback, CORS, and the 100-encounter audit sample.
 
 The API uses the `msdrg` Python package (Bedrock-Billing/mz-drg) for MS-DRG assignment. The package selects a CMS grouper version from the discharge date and includes its grouper data. The group request accepts optional `age`, `sex` (`0` male, `1` female, `2` unknown), and `discharge_status` claim fields. The encounter schema does not store those values. The package currently documents support through FY2027 October; FY2027 April is not available in the package version used here.
