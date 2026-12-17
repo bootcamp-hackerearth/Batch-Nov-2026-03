@@ -1,5 +1,5 @@
 from coding.routing.decorators import timing
-from config import CONFIDENCE_THRESHOLD
+from coding.settings import CONFIDENCE_THRESHOLD
 from coding.routing.exceptions import InvalidConfidenceError
 from coding.routing.queries import Query
 

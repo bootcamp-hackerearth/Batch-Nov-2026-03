@@ -46,3 +46,15 @@ Use `--url` to provide a release archive directly. The downloader stores data un
 - The application uses ICD-10-CM, ICD-10-PCS, and MS-DRG reference data. It does not include CPT because the licensed data is not available.
 - A clinician query is due after 48 hours. Finalisation checks unresolved queries, principal diagnosis sequencing, and inpatient POA indicators.
 - Direct patient encounter JSON carries demographics, encounter dates, payer, and signed clinical notes into the same coding workflow.
+
+## Project layout
+
+- `coding/` contains the application package. Domain modules, API routes, reference data loaders, and workflow services live here.
+- `coding/settings.py` contains shared application settings. `coding/api/settings.py` contains Flask API environment configurations.
+- `coding/tests/` contains automated tests, matching the package layout in the sprint plan.
+- `data/` contains reference files and demo fixtures. `scripts/` contains command-line utilities.
+- `migrations/` contains Alembic migrations. `sql/` contains optional manual schema and query examples.
+- `postman/` contains the API demonstration collection. `docs/` contains detailed API and demo guidance.
+- `main.py` runs the command-line coding workflow. `wsgi.py` exposes the Flask API application.
+
+Read the [API setup and demo guide](docs/api-demo.md) for endpoint details and the Postman workflow.

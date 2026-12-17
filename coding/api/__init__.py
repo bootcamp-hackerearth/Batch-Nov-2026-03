@@ -1,6 +1,6 @@
 import click
 from flask import Flask, jsonify
-from .config import DevelopmentConfig
+from .settings import DevelopmentConfig
 from .extensions import cors, db, migrate
 from .errors import register_error_handlers
 

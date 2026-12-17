@@ -1,4 +1,4 @@
-from config import QUERY_DUE_HOURS
+from coding.settings import QUERY_DUE_HOURS
 from coding.routing.exceptions import (InvalidQueryOptionsError,InvalidResponseError,QueryStatusError)
 from datetime import datetime, timedelta
 from uuid import uuid4

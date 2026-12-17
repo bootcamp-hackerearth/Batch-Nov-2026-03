@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
-from config import (
+from coding.settings import (
     AUDIT_SAMPLE_PCT,
     CONFIDENCE_THRESHOLD,
     FISCAL_YEAR_START_MONTH,
