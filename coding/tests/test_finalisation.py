@@ -70,7 +70,7 @@ def test_t08_duplicate_principal_diagnosis_blocked():
         FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True),
         FinalCode("ENC-001", "I10", "ICD-10-CM", seq=1, poa="Y", is_principal=True),
     ]
-    with pytest.raises(FinalisationError, match="Duplicate sequence number"):
+    with pytest.raises(FinalisationError, match="multiple principal diagnoses"):
         finalise_encounter(_encounter(), [_suggestion()], [], codes)
 
 
