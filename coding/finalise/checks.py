@@ -78,25 +78,7 @@ def validate_finalisation(
                     f"Code '{fc.code}' is not valid for date of service '{encounter.dos}'."
                 )
 
-    # 5. Ensure sequence numbers start at 1 and contain no duplicates
-    seen_seqs = set()
-    for fc in encounter_codes:
-        if fc.seq < 1:
-            raise FinalisationError(
-                f"Invalid sequence number {fc.seq} for code '{fc.code}'; sequence must start at 1."
-            )
-        if fc.seq in seen_seqs:
-            raise FinalisationError(
-                f"Duplicate sequence number {fc.seq} found on encounter '{enc_id}'."
-            )
-        seen_seqs.add(fc.seq)
-
-    if 1 not in seen_seqs:
-        raise FinalisationError(
-            f"Sequence numbers for encounter '{enc_id}' must start at 1."
-        )
-
-    # 6. Filter diagnoses and ensure strictly one principal diagnosis sits at seq == 1 (R-05 / T-08)
+    # 5. Filter diagnoses and ensure strictly one principal diagnosis sits at seq == 1 (R-05 / T-08)
     diagnoses: List[FinalCode] = [
         fc for fc in encounter_codes if fc.code_type == "ICD-10-CM"
     ]
@@ -116,6 +98,25 @@ def validate_finalisation(
     if principal_diagnoses[0].seq != 1:
         raise FinalisationError(
             f"Principal diagnosis '{principal_diagnoses[0].code}' must be sequenced first at seq 1."
+        )
+
+    # 6. Ensure sequence numbers start at 1 and contain no duplicates. Check
+    # principal diagnosis count first so duplicate seq=1 diagnoses report T-08.
+    seen_seqs = set()
+    for fc in encounter_codes:
+        if fc.seq < 1:
+            raise FinalisationError(
+                f"Invalid sequence number {fc.seq} for code '{fc.code}'; sequence must start at 1."
+            )
+        if fc.seq in seen_seqs:
+            raise FinalisationError(
+                f"Duplicate sequence number {fc.seq} found on encounter '{enc_id}'."
+            )
+        seen_seqs.add(fc.seq)
+
+    if 1 not in seen_seqs:
+        raise FinalisationError(
+            f"Sequence numbers for encounter '{enc_id}' must start at 1."
         )
 
     # 7. For inpatient encounters, every diagnosis must have a valid POA indicator (R-06 / T-07)

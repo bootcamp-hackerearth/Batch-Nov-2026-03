@@ -13,7 +13,8 @@ def audit_sample():
     for e in EncounterModel.query.filter_by(status="grouped").all():
         if not e.drg_result or not e.discharge_date:
             continue
-        accepted = SuggestionModel.query.filter_by(enc_id=e.enc_id, status="accepted").all()
+        accepted = (SuggestionModel.query.filter_by(enc_id=e.enc_id, status="accepted")
+                    .order_by(SuggestionModel.confidence.desc(), SuggestionModel.code.asc()).all())
         initial_dx = next((x.code for x in accepted if x.type == "dx"), None)
         initial_px = next((x.code for x in accepted if x.type == "px"), None)
         if not initial_dx or not initial_px:
