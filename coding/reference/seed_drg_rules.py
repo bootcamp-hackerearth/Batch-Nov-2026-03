@@ -2,10 +2,9 @@
 from coding import create_app
 from coding.extensions import db
 
-from coding.grouping.rules import (
-    DRG_RULES_FY2025_APR,
-    normalize_code,
-)
+from coding.grouping.rules import normalize_code
+
+from coding.reference.drg_rule_loader import load_drg_rules
 
 from coding.models.drg import (
     DRGCodeSetModel,
@@ -18,9 +17,7 @@ from coding.reference.repository import find_valid_code_by_date
 
 def seed_drg_rules():
 
-    rule_sets = {
-        "drg_fy2025_apr": DRG_RULES_FY2025_APR
-    }
+    rule_sets = load_drg_rules()
 
     total_rules = 0
 

@@ -864,8 +864,8 @@ def run_pipeline(
         monthly_demo = [
             AuditEncounter(
                 enc_id=f"PAT-2025-M{i:02d}",
-                initial_weight=audit_records[0].initial_weight,
-                final_weight=audit_records[0].final_weight,
+                initial_weight=eligible_list[0].initial_weight,
+                final_weight=eligible_list[0].final_weight,
                 finalised_date=date(2025, 5, 20),
             )
             for i in range(1, 11)
