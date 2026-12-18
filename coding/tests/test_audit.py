@@ -268,8 +268,8 @@ def test_reference_drg_weight_lookup():
 
     lookup = build_drg_weight_lookup(load_drg())
 
-    assert lookup("399", date(2025, 5, 15)) == 1.1447
-    assert lookup("322", date(2025, 5, 15)) == 1.763
+    assert lookup("399", date(2025, 5, 15)) == 1.1238
+    assert lookup("322", date(2025, 5, 15)) == 1.8092
 
 
 def test_reference_drg_weight_lookup_invalid_date():
@@ -279,7 +279,7 @@ def test_reference_drg_weight_lookup_invalid_date():
 
     lookup = build_drg_weight_lookup(load_drg())
 
-    assert lookup("322", date(2025, 10, 15)) is None
+    assert lookup("322", date(2026, 4, 1)) is None
 
 
 def test_reference_drg_weight_lookup_invalid_code():
@@ -337,8 +337,8 @@ def test_group_and_check_audit(
     )
 
     weights = {
-        "399": 1.1447,
-        "322": 1.763
+        "399": 1.1238,
+        "322": 1.8092
     }
 
     assert result["enc_id"] == "ENC001"
@@ -349,3 +349,17 @@ def test_group_and_check_audit(
     assert result["final_weight"] == weights[final_drg]
     assert result["finalised_date"] == "2025-05-16"
     assert result["eligible_for_audit"] is expected
+
+
+def test_reference_drg_weight_fiscal_year_transition():
+    from datetime import date
+    from coding.reference.drg_loader import load_drg
+    from coding.audit.sample import build_drg_weight_lookup
+
+    lookup = build_drg_weight_lookup(load_drg())
+
+    assert lookup("322", date(2025, 9, 30)) == 1.8092
+    assert lookup("322", date(2025, 10, 1)) == 1.7630
+
+    assert lookup("399", date(2025, 9, 30)) == 1.1238
+    assert lookup("399", date(2025, 10, 1)) == 1.1447
