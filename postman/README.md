@@ -1,4 +1,4 @@
-﻿# Sprint 2 API Demonstration
+# Sprint 2 API Demonstration
 
 ## Medical Coding - HC-CP-03, POD 3
 
@@ -87,7 +87,7 @@ normally.
 
 ## Verification and limitations
 
-- 421 existing automated tests passed before demo tooling was added.
+- Final automated regression suite: 430 tests passed.
 - All 15 application API endpoints verified in Postman.
 - All 18 reusable requests manually verified.
 - Core coding workflow tested with MySQL.
