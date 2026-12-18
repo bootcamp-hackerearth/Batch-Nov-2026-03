@@ -281,3 +281,115 @@ def test_f02_transaction_rollback(
 
         # Original clinical notes must remain unchanged.
         assert count_records(NoteModel) == 1
+
+
+def test_sql_dml_savepoint(app):
+
+    record_id = "SQL-DML-TEST-001"
+
+    params = {"enc_id": record_id}
+
+    def current_status():
+
+        return db.session.execute(
+            text(
+                "SELECT status FROM encounter "
+                "WHERE enc_id = :enc_id"
+            ),
+            params
+        ).scalar_one_or_none()
+
+    with app.app_context():
+
+        # INSERT
+        db.session.execute(
+            text(
+                "INSERT INTO encounter "
+                "(enc_id, patient_ref, setting, dos, payer, status) "
+                "VALUES (:enc_id, 'SYNTHETIC-SQL-PATIENT', "
+                "'outpatient', '2025-05-15', 'TEST', 'open')"
+            ),
+            params
+        )
+
+        assert current_status() == "open"
+
+        # UPDATE with WHERE
+        db.session.execute(
+            text(
+                "UPDATE encounter SET status = 'suggested' "
+                "WHERE enc_id = :enc_id"
+            ),
+            params
+        )
+
+        assert current_status() == "suggested"
+
+        # SAVEPOINT
+        db.session.execute(
+            text("SAVEPOINT before_delete")
+        )
+
+        # DELETE with WHERE
+        db.session.execute(
+            text(
+                "DELETE FROM encounter "
+                "WHERE enc_id = :enc_id"
+            ),
+            params
+        )
+
+        assert current_status() is None
+
+        # Rollback only the DELETE operation
+        db.session.execute(
+            text("ROLLBACK TO SAVEPOINT before_delete")
+        )
+
+        assert current_status() == "suggested"
+
+        db.session.execute(
+            text("RELEASE SAVEPOINT before_delete")
+        )
+
+        # COMMIT remaining changes
+        db.session.commit()
+
+        db.session.remove()
+
+        assert current_status() == "suggested"
+
+        # Verify full transaction rollback
+        db.session.execute(
+            text(
+                "DELETE FROM encounter "
+                "WHERE enc_id = :enc_id"
+            ),
+            params
+        )
+
+        assert current_status() is None
+
+        db.session.rollback()
+
+        assert current_status() == "suggested"
+
+        # Final DELETE and COMMIT
+        db.session.execute(
+            text(
+                "DELETE FROM encounter "
+                "WHERE enc_id = :enc_id"
+            ),
+            params
+        )
+
+        db.session.commit()
+
+        db.session.remove()
+
+        assert current_status() is None
+
+        # Verify unrelated encounter still exists
+        assert db.session.get(
+            EncounterModel, ENC_ID
+        ) is not None
