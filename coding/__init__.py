@@ -25,6 +25,7 @@ def create_app(test_config=None):
 
     app.config["SQLALCHEMY_DATABASE_URI"] = DATABASE_URL
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
 
     app.config["CORS_ALLOWED_ORIGINS"] = [
         origin.strip()
