@@ -1,7 +1,11 @@
-﻿from datetime import date, datetime
+from datetime import date, datetime
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import text, create_engine
+from sqlalchemy.engine import make_url
+from os import getenv
+from uuid import uuid4
+from config import DATABASE_URL
 
 from coding import create_app
 from coding.extensions import db
@@ -19,11 +23,57 @@ URL = f"/api/v1/encounters/{ENC_ID}/suggest"
 
 
 @pytest.fixture
-def app():
+def transaction_database_uri():
+
+    if getenv("F02_TEST_MYSQL") != "1":
+        yield "sqlite:///:memory:"
+        return
+
+    url = make_url(DATABASE_URL)
+
+    assert url.get_backend_name() == "mysql"
+
+    database_name = "f02_test_" + uuid4().hex
+
+    engine = create_engine(url.set(database=None))
+
+    created = False
+
+    try:
+
+        with engine.begin() as connection:
+
+            connection.execute(text(
+                f"CREATE DATABASE `{database_name}`"
+            ))
+
+        created = True
+
+        yield url.set(database=database_name)
+
+    finally:
+
+        try:
+
+            if created:
+
+                with engine.begin() as connection:
+
+                    connection.execute(text(
+                        f"DROP DATABASE `{database_name}`"
+                    ))
+
+        finally:
+
+            engine.dispose()
+
+
+@pytest.fixture
+def app(transaction_database_uri):
 
     application = create_app({
         "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"
+        "SQLALCHEMY_DATABASE_URI": transaction_database_uri
     })
 
     with application.app_context():
