@@ -1,0 +1,89 @@
+{
+  "info": {
+    "name": "HC-CP-03 Medical Coding (Sprint 2)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "enc_id", "value": "" },
+    { "key": "sugg_id", "value": "" },
+    { "key": "query_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/health" }
+    },
+    {
+      "name": "Create Encounter",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/encounters",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient_ref\": \"Patient/PAT-2025-1001\",\n  \"setting\": \"inpatient\",\n  \"admit_date\": \"2025-05-12\",\n  \"discharge_date\": \"2025-05-15\",\n  \"dos\": \"2025-05-12\",\n  \"payer\": \"Medicare Part A\",\n  \"notes\": [{\n    \"author_role\": \"physician\",\n    \"text\": \"Patient presented with acute chest pain.\",\n    \"signed_at\": \"2025-05-15T14:20:00Z\"\n  }]\n}"
+        }
+      }
+    },
+    {
+      "name": "Generate Suggestions",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/encounters/{{enc_id}}/suggest" }
+    },
+    {
+      "name": "Get Worklist",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/worklist?status=suggested" }
+    },
+    {
+      "name": "Decide Suggestion",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/suggestions/{{sugg_id}}/decision",
+        "body": { "mode": "raw", "raw": "{\"decision\": \"accept\", \"coder_id\": \"CODER-1\"}" }
+      }
+    },
+    {
+      "name": "Create Query",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/encounters/{{enc_id}}/queries",
+        "body": { "mode": "raw", "raw": "{\"question\": \"Confirm vessel?\", \"options\": [\"I2102\", \"I2109\"]}" }
+      }
+    },
+    {
+      "name": "Answer Query",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/queries/{{query_id}}/response",
+        "body": { "mode": "raw", "raw": "{\"response\": \"I2102\", \"clinician_id\": \"DR-1\"}" }
+      }
+    },
+    {
+      "name": "Close Query",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/queries/{{query_id}}/close" }
+    },
+    {
+      "name": "Finalise Encounter",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/v1/encounters/{{enc_id}}/finalise",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"codes\": [{\"code\": \"I2102\", \"type\": \"dx\", \"seq\": 1, \"poa\": \"Y\"}, {\"code\": \"027034Z\", \"type\": \"px\", \"seq\": 2}]}"
+        }
+      }
+    },
+    {
+      "name": "Group DRG",
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/encounters/{{enc_id}}/group" }
+    },
+    {
+      "name": "Audit Sample",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/audit/sample" }
+    }
+  ]
+}
