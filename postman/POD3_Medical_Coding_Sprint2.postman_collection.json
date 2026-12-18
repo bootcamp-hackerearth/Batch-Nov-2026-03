@@ -1,0 +1,424 @@
+{
+    "info": {
+        "_postman_id": "1a41a881-8ebc-4a01-b334-bad8d374df0b",
+        "name": "Medical Coding API - Sprint 2",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+        "_exporter_id": "46478758"
+    },
+    "item": [
+        {
+            "name": "01 - Health Check",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{base_url}}/api/v1/health"
+            },
+            "response": []
+        },
+        {
+            "name": "02 - Create Encounter",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"patient_ref\": \"TEST-POSTMAN-{{$guid}}\",\n    \"setting\": \"inpatient\",\n    \"admit_date\": \"2025-05-12\",\n    \"discharge_date\": \"2025-05-15\",\n    \"payer\": \"TEST-PAYER\",\n    \"notes\": [\n        {\n            \"author_role\": \"physician\",\n            \"signed_at\": \"2025-05-15T10:00:00Z\",\n            \"text\": \"Unilateral primary osteoarthritis, right knee. Replacement of right knee joint with synthetic substitute, cemented, open approach was performed.\"\n        }\n    ]\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{base_url}}/api/v1/encounters"
+            },
+            "response": [],
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Encounter created\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "});",
+                            "",
+                            "if (pm.response.code === 201) {",
+                            "    pm.collectionVariables.set(\"enc_id\", pm.response.json().enc_id);",
+                            "",
+                            "    [\"dx_sugg_id\", \"px_sugg_id\", \"queried_sugg_id\",",
+                            "     \"manual_query_id\", \"automatic_query_id\"].forEach(function (key) {",
+                            "        pm.collectionVariables.set(key, \"\");",
+                            "    });",
+                            "}"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "03 - Generate Suggestions",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{base_url}}/api/v1/encounters/{{enc_id}}/suggest"
+            },
+            "response": [],
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Suggestions generated\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "",
+                            "if (pm.response.code === 200) {",
+                            "    const suggestions = pm.response.json();",
+                            "",
+                            "    const dx = suggestions.find(s => s.code === \"M1711\" && s.type === \"dx\");",
+                            "    const px = suggestions.find(s => s.code === \"0SRC0J9\" && s.type === \"px\");",
+                            "    const queried = suggestions.find(s => s.code === \"M1991\" && s.status === \"queried\");",
+                            "",
+                            "    pm.test(\"Expected suggestions found\", function () {",
+                            "        pm.expect(dx).to.exist;",
+                            "        pm.expect(px).to.exist;",
+                            "        pm.expect(queried).to.exist;",
+                            "    });",
+                            "",
+                            "    if (dx) pm.collectionVariables.set(\"dx_sugg_id\", dx.sugg_id);",
+                            "    if (px) pm.collectionVariables.set(\"px_sugg_id\", px.sugg_id);",
+                            "    if (queried) pm.collectionVariables.set(\"queried_sugg_id\", queried.sugg_id);",
+                            "}"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "04 - Coder Worklist",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{base_url}}/api/v1/worklist?status=pending"
+            },
+            "response": []
+        },
+        {
+            "name": "05 - Coder Decision",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{base_url}}/api/v1/suggestions/{{dx_sugg_id}}/decision",
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"decision\": \"accept\",\n    \"coder_id\": \"CODER-001\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "05B - Accept Procedure",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n  \"decision\": \"accept\",\r\n  \"coder_id\": \"CODER-001\"\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{base_url}}/api/v1/suggestions/{{px_sugg_id}}/decision"
+            },
+            "response": []
+        },
+        {
+            "name": "06 - Create Clinical Query",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n  \"question\": \"Please clarify the fixation type used for the knee prosthesis in this synthetic encounter.\",\r\n  \"options\": [\r\n    \"cemented\",\r\n    \"uncemented\",\r\n    \"other\",\r\n    \"clinically undetermined\"\r\n  ]\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{base_url}}/api/v1/encounters/{{enc_id}}/queries"
+            },
+            "response": [],
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Clinical query created\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "});",
+                            "",
+                            "if (pm.response.code === 201) {",
+                            "    pm.collectionVariables.set(\"manual_query_id\", pm.response.json().query_id);",
+                            "}"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "07 - Clinician Response",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n  \"response\": \"cemented\",\r\n  \"clinician_id\": \"CLINICIAN-001\"\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{base_url}}/api/v1/queries/{{manual_query_id}}/response"
+            },
+            "response": []
+        },
+        {
+            "name": "07B - Automatic Query Response",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n  \"response\": \"other\",\r\n  \"clinician_id\": \"CLINICIAN-001\"\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{base_url}}/api/v1/queries/{{automatic_query_id}}/response"
+            },
+            "response": []
+        },
+        {
+            "name": "05C - Reject Suggestion",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n  \"decision\": \"reject\",\r\n  \"coder_id\": \"CODER-001\"\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{base_url}}/api/v1/suggestions/{{queried_sugg_id}}/decision"
+            },
+            "response": []
+        },
+        {
+            "name": "08 - Finalise Encounter",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n  \"coder_id\": \"CODER-001\",\r\n  \"codes\": [\r\n    {\r\n      \"code\": \"M1711\",\r\n      \"type\": \"dx\",\r\n      \"poa\": \"Y\"\r\n    },\r\n    {\r\n      \"code\": \"0SRC0J9\",\r\n      \"type\": \"px\",\r\n      \"poa\": null\r\n    }\r\n  ]\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{base_url}}/api/v1/encounters/{{enc_id}}/finalise"
+            },
+            "response": []
+        },
+        {
+            "name": "09 - DRG Grouping",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{base_url}}/api/v1/encounters/{{enc_id}}/group"
+            },
+            "response": []
+        },
+        {
+            "name": "10 - Monthly Audit Sampling",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n    \"year\": 2025,\r\n    \"month\": 8\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{audit_url}}/api/v1/audit/sample"
+            },
+            "response": []
+        },
+        {
+            "name": "11 - Audit Worklist",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{audit_url}}/api/v1/audit/worklist?status=pending"
+            },
+            "response": [],
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Audit worklist retrieved\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "",
+                            "if (pm.response.code === 200) {",
+                            "    const records = pm.response.json();",
+                            "",
+                            "    if (records.length > 0) {",
+                            "        pm.collectionVariables.set(\"audit_enc_id\", records[0].enc_id);",
+                            "    } else {",
+                            "        pm.collectionVariables.set(\"audit_enc_id\", \"\");",
+                            "    }",
+                            "}"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "12 - Independent Audit Review",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\r\n    \"reviewer_id\": \"CODER-002\",\r\n    \"outcome\": \"confirmed\",\r\n    \"notes\": \"Independent review of synthetic audit test data.\"\r\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "{{audit_url}}/api/v1/audit/{{audit_enc_id}}/review"
+            },
+            "response": []
+        },
+        {
+            "name": "13 - Query Escalation",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{escalation_url}}/api/v1/queries/escalate"
+            },
+            "response": []
+        },
+        {
+            "name": "14 - Advisor Notifications",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{escalation_url}}/api/v1/advisor/notifications?status=pending"
+            },
+            "response": [],
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Advisor notifications retrieved\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});",
+                            "",
+                            "if (pm.response.code === 200) {",
+                            "    const records = pm.response.json();",
+                            "",
+                            "    if (records.length > 0) {",
+                            "        pm.collectionVariables.set(\"escalated_query_id\", records[0].query_id);",
+                            "    } else {",
+                            "        pm.collectionVariables.set(\"escalated_query_id\", \"\");",
+                            "    }",
+                            "}"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "15 - Acknowledge Advisor Notification",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{escalation_url}}/api/v1/advisor/notifications/{{escalated_query_id}}/acknowledge"
+            },
+            "response": []
+        }
+    ],
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://127.0.0.1:5000"
+        },
+        {
+            "key": "audit_url",
+            "value": "http://127.0.0.1:5001"
+        },
+        {
+            "key": "escalation_url",
+            "value": "http://127.0.0.1:5002"
+        },
+        {
+            "key": "enc_id",
+            "value": ""
+        },
+        {
+            "key": "dx_sugg_id",
+            "value": ""
+        },
+        {
+            "key": "px_sugg_id",
+            "value": ""
+        },
+        {
+            "key": "queried_sugg_id",
+            "value": ""
+        },
+        {
+            "key": "manual_query_id",
+            "value": ""
+        },
+        {
+            "key": "automatic_query_id",
+            "value": ""
+        },
+        {
+            "key": "audit_enc_id",
+            "value": ""
+        },
+        {
+            "key": "escalated_query_id",
+            "value": ""
+        }
+    ]
+}
