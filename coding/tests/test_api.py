@@ -82,13 +82,34 @@ print("Response:", response.json())
 
 import requests
 
-query_id = "1ec85b72-d798-4aea-8103-ace0bb1dcb95"
+query_id = "e13eaa2f-d53a-4a91-852f-67409e371566"
 
 url = f"http://127.0.0.1:5000/api/v1/queries/{query_id}/response"
 
 data = {
     "response": "Bacterial pneumonia",
     "clinician_id": "C001"
+}
+
+response = requests.post(url, json=data)
+
+print("Status Code:", response.status_code)
+print("Response:", response.json())
+
+import requests
+
+enc_id = "5da07394-dc5a-4914-9cf2-5652effde444"
+
+url = f"http://127.0.0.1:5000/api/v1/encounters/{enc_id}/finalise"
+
+data = {
+    "codes": [
+        {
+            "code": "J189",
+            "type": "dx",
+            "poa": "Y"
+        }
+    ]
 }
 
 response = requests.post(url, json=data)

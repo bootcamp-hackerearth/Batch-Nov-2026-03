@@ -1,55 +1,133 @@
+"""Suggestion generation and confidence routing service reusing CLI modules."""
 
-from pathlib import Path
+from __future__ import annotations
 
-from main import (
-    ClinicalNote,
-    PatientEncounter,
-    generate_encounter_suggestions,
+from typing import Any
+
+from coding.api.extensions import db
+from coding.api.models.encounter import EncounterModel
+from coding.api.models.note import NoteModel
+from coding.api.models.query import QueryModel
+from coding.api.models.suggestion import SuggestionModel
+from coding.api.services.code_validation_service import (
+    build_active_code_sets_from_db,
+    find_related_code_for_query,
 )
-from coding.reference.load_code_sets import load_icd10
+from coding.routing.batch import process_batch
+from coding.suggest.classifier import CodeSuggestionClassifier
+from coding.suggest.evidence import EvidenceProcessor
+from coding.suggest.rules import generate_rule_candidates
+from coding.suggest.sentences import split_sentences
 
 
-def generate_suggestions_for_encounter(encounter, notes):
-    """Generate suggestions using the existing CLI suggestion engine."""
+class NoActiveCodeSetsError(ValueError):
+    """Raised when no DOS-active ICD-10 code sets are loaded in the database."""
 
-    # Load the ICD-10 code sets
-    project_root = Path(__file__).resolve().parents[3]
-    icd10_sets = load_icd10(project_root / "data")
 
-    # Convert database notes into the CLI note structure
-    clinical_notes = [
-        ClinicalNote(
-            note_id=note.note_id,
-            enc_id=note.enc_id,
-            author_role=note.author_role,
-            text=note.text,
-            signed_at=(
-                note.signed_at.isoformat()
-                if note.signed_at
-                else ""
-            ),
+def generate_and_route_suggestions(
+    encounter: EncounterModel,
+    notes: list[NoteModel],
+) -> tuple[list[SuggestionModel], list[QueryModel]]:
+    """Run sentences -> rules -> classifier -> evidence -> confidence routing.
+
+    Suggestions with confidence >= 0.80 are routed to 'pending'.
+    Suggestions with confidence < 0.80 are routed to 'queried' and automatically
+    generate an open clinician QueryModel linked to the suggestion.
+    """
+    active_code_sets = build_active_code_sets_from_db(encounter.dos)
+    if not active_code_sets:
+        raise NoActiveCodeSetsError(
+            f"No active ICD-10 code sets found in database for DOS {encounter.dos.isoformat()}. "
+            "Import code sets before generating suggestions."
         )
-        for note in notes
-    ]
 
-    # Convert the database encounter into the CLI structure
-    cli_encounter = PatientEncounter(
-        enc_id=encounter.enc_id,
-        patient_ref=encounter.patient_ref,
-        setting=encounter.setting,
-        admit_date=encounter.admit_date,
-        discharge_date=encounter.discharge_date,
-        dos=encounter.dos,
-        payer=encounter.payer or "",
-        status=encounter.status,
-        notes=clinical_notes,
-        initial_drg_code="",
-        expected_drg_spec={},
-        suggestions=[],
+    classifier = CodeSuggestionClassifier()
+    evidence_processor = EvidenceProcessor()
+    best_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+
+    for note in notes:
+        sentences = split_sentences(note.text)
+        candidates = generate_rule_candidates(
+            sentences=sentences,
+            code_sets=active_code_sets,
+            dos=encounter.dos,
+        )
+        scored_candidates = classifier.score_candidates(candidates)
+        note_suggestions = evidence_processor.generate_suggestions(
+            candidates=scored_candidates,
+            enc_id=encounter.enc_id,
+            evidence_note_id=note.note_id,
+            sentences=sentences,
+        )
+
+        for item in note_suggestions:
+            key = (str(item["code_set_id"]), str(item["code"]))
+            existing = best_by_key.get(key)
+            if existing is None or float(item["confidence"]) > float(existing["confidence"]):
+                best_by_key[key] = item
+
+    ranked_items = sorted(
+        best_by_key.values(),
+        key=lambda item: (
+            0 if item["type"] == "dx" else 1,
+            -float(item["confidence"]),
+            int(item["evidence_sentence_no"]),
+            str(item["code"]),
+        ),
     )
 
-    # Call the existing CLI suggestion engine
-    return generate_encounter_suggestions(
-        cli_encounter,
-        icd10_sets,
-    )
+    if not ranked_items:
+        return [], []
+
+    related_codes: dict[str, str] = {}
+    batch_payload: list[dict[str, Any]] = []
+    for item in ranked_items:
+        cs = active_code_sets[item["code_set_id"]]
+        code = str(item["code"])
+        related_codes[code] = find_related_code_for_query(cs, code)
+        batch_payload.append(
+            {
+                "sugg_id": str(item["sugg_id"]),
+                "enc_id": encounter.enc_id,
+                "code": code,
+                "confidence": float(item["confidence"]),
+            }
+        )
+
+    routed_results = list(process_batch(batch_payload, related_codes))
+
+    saved_suggestions: list[SuggestionModel] = []
+    saved_queries: list[QueryModel] = []
+
+    for item, (routed_item, domain_query) in zip(ranked_items, routed_results):
+        suggestion = SuggestionModel(
+            sugg_id=str(item["sugg_id"]),
+            enc_id=encounter.enc_id,
+            code=str(item["code"]),
+            code_set_id=str(item["code_set_id"]),
+            type=str(item["type"]),
+            confidence=float(item["confidence"]),
+            evidence_note_id=str(item["evidence_note_id"]),
+            evidence_sentence_no=int(item["evidence_sentence_no"]),
+            evidence_text=str(item["evidence_text"]),
+            status=str(routed_item["status"]),
+        )
+        db.session.add(suggestion)
+        saved_suggestions.append(suggestion)
+
+        if domain_query is not None:
+            query_model = QueryModel(
+                query_id=domain_query.query_id,
+                enc_id=encounter.enc_id,
+                sugg_id=suggestion.sugg_id,
+                question=domain_query.question,
+                options=domain_query.options,
+                status=domain_query.status,
+                created_at=domain_query.created_at,
+                due_at=domain_query.due_at,
+            )
+            db.session.add(query_model)
+            saved_queries.append(query_model)
+
+    encounter.status = "queried" if saved_queries else "suggested"
+    return saved_suggestions, saved_queries

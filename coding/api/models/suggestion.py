@@ -40,9 +40,43 @@ class SuggestionModel(db.Model):
         default="pending"
     )
 
+    coder_id = db.Column(db.String(50), nullable=True)
+    decided_at = db.Column(db.DateTime, nullable=True)
+
     __table_args__ = (
         db.ForeignKeyConstraint(
             ["code_set_id", "code"],
             ["code.code_set_id", "code.code"]
         ),
     )
+
+    encounter = db.relationship("EncounterModel", back_populates="suggestions")
+    evidence_note = db.relationship("NoteModel", back_populates="suggestions")
+    code_ref = db.relationship(
+        "CodeModel",
+        foreign_keys="[SuggestionModel.code_set_id, SuggestionModel.code]",
+        primaryjoin=(
+            "and_(SuggestionModel.code_set_id == CodeModel.code_set_id, "
+            "SuggestionModel.code == CodeModel.code)"
+        ),
+        viewonly=True,
+    )
+    queries = db.relationship("QueryModel", back_populates="suggestion")
+
+    def to_dict(self):
+        return {
+            "sugg_id": self.sugg_id,
+            "enc_id": self.enc_id,
+            "code": self.code,
+            "code_set_id": self.code_set_id,
+            "type": self.type,
+            "description": self.code_ref.description if self.code_ref else None,
+            "confidence": float(self.confidence),
+            "evidence_note_id": self.evidence_note_id,
+            "evidence_sentence_no": self.evidence_sentence_no,
+            "evidence_text": self.evidence_text,
+            "status": self.status,
+            "query_id": self.queries[0].query_id if self.queries else None,
+            "coder_id": self.coder_id,
+            "decided_at": self.decided_at.isoformat() if self.decided_at else None,
+        }

@@ -30,3 +30,55 @@ class EncounterModel(db.Model):
         nullable=False,
         default="open"
     )
+
+    notes = db.relationship(
+        "NoteModel",
+        back_populates="encounter",
+        cascade="all, delete-orphan",
+    )
+    suggestions = db.relationship(
+        "SuggestionModel",
+        back_populates="encounter",
+        cascade="all, delete-orphan",
+    )
+    queries = db.relationship(
+        "QueryModel",
+        back_populates="encounter",
+        cascade="all, delete-orphan",
+    )
+    final_codes = db.relationship(
+        "FinalCodeModel",
+        back_populates="encounter",
+        order_by="FinalCodeModel.seq",
+        cascade="all, delete-orphan",
+    )
+    drg_result = db.relationship(
+        "DRGResultModel",
+        back_populates="encounter",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+    audit_samples = db.relationship(
+        "AuditSampleModel",
+        back_populates="encounter",
+        cascade="all, delete-orphan",
+    )
+
+    def to_dict(self, include_relations: bool = False):
+        payload = {
+            "enc_id": self.enc_id,
+            "patient_ref": self.patient_ref,
+            "setting": self.setting,
+            "admit_date": self.admit_date.isoformat() if self.admit_date else None,
+            "discharge_date": self.discharge_date.isoformat() if self.discharge_date else None,
+            "dos": self.dos.isoformat() if self.dos else None,
+            "payer": self.payer,
+            "status": self.status,
+        }
+        if include_relations:
+            payload["notes"] = [note.to_dict() for note in self.notes]
+            payload["suggestions"] = [sugg.to_dict() for sugg in self.suggestions]
+            payload["queries"] = [query.to_dict() for query in self.queries]
+            payload["final_codes"] = [fc.to_dict() for fc in self.final_codes]
+            payload["drg_result"] = self.drg_result.to_dict() if self.drg_result else None
+        return payload

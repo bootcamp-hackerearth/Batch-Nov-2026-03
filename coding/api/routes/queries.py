@@ -1,103 +1,207 @@
+"""Clinician query creation, retrieval, response, and close endpoints."""
 
-from datetime import datetime, timedelta, timezone
+from __future__ import annotations
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify, request
 
 from coding.api.extensions import db
 from coding.api.models.encounter import EncounterModel
 from coding.api.models.query import QueryModel
+from coding.api.models.suggestion import SuggestionModel
+from coding.api.services.query_service import (
+    InvalidQueryOptionsError,
+    InvalidResponseError,
+    QueryStatusError,
+    close_query_record,
+    create_query_record,
+    respond_to_query_record,
+)
 
 queries_bp = Blueprint("queries", __name__)
 
 
 @queries_bp.route(
     "/api/v1/encounters/<string:enc_id>/queries",
-    methods=["POST"]
+    methods=["POST"],
 )
-def create_query(enc_id):
-
-    data = request.get_json()
-
-    if not data:
+def create_query(enc_id: str):
+    """Create a clinician clarification query for an encounter."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
         return jsonify({"error": "Request body is required"}), 422
 
-    question = data.get("question")
-    options = data.get("options")
-
-    # Validate question
-    if not isinstance(question, str) or not question.strip():
-        return jsonify({"error": "Question is required"}), 422
-
-    # Validate options
-    if not isinstance(options, list) or len(options) < 2:
-        return jsonify({
-            "error": "At least two options are required"
-        }), 422
-
-    # Check encounter
     encounter = db.session.get(EncounterModel, enc_id)
-
     if encounter is None:
         return jsonify({"error": "Encounter not found"}), 404
 
-    # Set query due date (24 hours from creation)
-    due_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=24)
+    if encounter.status == "final":
+        return jsonify({"error": "Cannot create a query on a finalised encounter"}), 409
 
-    query = QueryModel(
-        enc_id=enc_id,
-        question=question.strip(),
-        options=options,
-        due_at=due_at
-    )
+    question = data.get("question")
+    options = data.get("options")
+    sugg_id = data.get("sugg_id")
+
+    if sugg_id is not None:
+        suggestion = db.session.get(SuggestionModel, str(sugg_id))
+        if suggestion is None:
+            return jsonify({"error": "Referenced suggestion not found"}), 404
+        if suggestion.enc_id != enc_id:
+            return jsonify({"error": "Referenced suggestion does not belong to this encounter"}), 422
 
     try:
-        db.session.add(query)
+        query_model = create_query_record(
+            encounter=encounter,
+            question=question,
+            options=options,
+            sugg_id=str(sugg_id) if sugg_id is not None else None,
+        )
         db.session.commit()
 
-        return jsonify({
-            "query_id": query.query_id,
-            "due_at": query.due_at.isoformat()
-        }), 201
+        payload = query_model.to_dict()
+        payload["encounter_status"] = encounter.status
+        return jsonify(payload), 201
+
+    except InvalidQueryOptionsError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 422
 
     except Exception:
         db.session.rollback()
-        return jsonify({
-            "error": "Failed to create query"
-        }), 500
+        return jsonify({"error": "Failed to create query"}), 500
 
 
-@queries_bp.route("/api/v1/queries/<string:query_id>/response", methods=["POST"])
-def submit_query_response(query_id):
-    data = request.get_json()
+@queries_bp.route(
+    "/api/v1/encounters/<string:enc_id>/queries",
+    methods=["GET"],
+)
+def list_encounter_queries(enc_id: str):
+    """Retrieve all queries for an encounter, optionally filtered by status."""
+    encounter = db.session.get(EncounterModel, enc_id)
+    if encounter is None:
+        return jsonify({"error": "Encounter not found"}), 404
 
-    if not data:
+    query = db.session.query(QueryModel).filter_by(enc_id=enc_id)
+    status_filter = request.args.get("status")
+    if status_filter:
+        query = query.filter(QueryModel.status == status_filter.strip().lower())
+
+    queries = query.order_by(QueryModel.created_at.asc()).all()
+    return jsonify(
+        {
+            "enc_id": enc_id,
+            "count": len(queries),
+            "queries": [q.to_dict() for q in queries],
+        }
+    ), 200
+
+
+@queries_bp.route(
+    "/api/v1/queries/<string:query_id>",
+    methods=["GET"],
+)
+def get_query(query_id: str):
+    """Retrieve a single query by its ID."""
+    query_model = db.session.get(QueryModel, query_id)
+    if query_model is None:
+        return jsonify({"error": "Query not found"}), 404
+
+    return jsonify(query_model.to_dict()), 200
+
+
+@queries_bp.route(
+    "/api/v1/queries/<string:query_id>/response",
+    methods=["POST"],
+)
+def submit_query_response(query_id: str):
+    """Record a clinician response to an open query (closes query by default)."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
         return jsonify({"error": "Request body is required"}), 422
 
     response_text = data.get("response")
     clinician_id = data.get("clinician_id")
+    auto_close = data.get("close", False)
 
     if not isinstance(response_text, str) or not response_text.strip():
         return jsonify({"error": "Response is required"}), 422
 
-    if not clinician_id:
+    if not isinstance(clinician_id, str) or not clinician_id.strip():
         return jsonify({"error": "Clinician ID is required"}), 422
 
-    query = db.session.get(QueryModel, query_id)
+    if not isinstance(auto_close, bool):
+        return jsonify({"error": "'close' must be a boolean"}), 422
 
-    if query is None:
+    query_model = db.session.get(QueryModel, query_id)
+    if query_model is None:
         return jsonify({"error": "Query not found"}), 404
 
-    if query.status != "open":
-        return jsonify({"error": "Query is already closed"}), 409
-
     try:
-        query.response = response_text.strip()
-        query.status = "answered"
-
+        respond_to_query_record(
+            query_model=query_model,
+            response_text=response_text,
+            clinician_id=clinician_id,
+            auto_close=auto_close,
+        )
         db.session.commit()
 
-        return jsonify({"status": "answered"}), 200
+        encounter = db.session.get(EncounterModel, query_model.enc_id)
+        linked_sugg = (
+            db.session.get(SuggestionModel, query_model.sugg_id)
+            if query_model.sugg_id
+            else None
+        )
+        payload = query_model.to_dict()
+        payload["encounter_status"] = encounter.status if encounter else None
+        payload["linked_suggestion_status"] = linked_sugg.status if linked_sugg else None
+        return jsonify(payload), 200
+
+    except QueryStatusError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 409
+
+    except InvalidResponseError as exc:
+        db.session.rollback()
+        return jsonify(
+            {
+                "error": str(exc),
+                "allowed_options": query_model.options,
+            }
+        ), 422
 
     except Exception:
         db.session.rollback()
         return jsonify({"error": "Failed to submit query response"}), 500
+
+
+@queries_bp.route(
+    "/api/v1/queries/<string:query_id>/close",
+    methods=["POST"],
+)
+def close_query(query_id: str):
+    """Explicitly close an answered or escalated query."""
+    query_model = db.session.get(QueryModel, query_id)
+    if query_model is None:
+        return jsonify({"error": "Query not found"}), 404
+
+    try:
+        close_query_record(query_model)
+        db.session.commit()
+
+        encounter = db.session.get(EncounterModel, query_model.enc_id)
+        linked_sugg = (
+            db.session.get(SuggestionModel, query_model.sugg_id)
+            if query_model.sugg_id
+            else None
+        )
+        payload = query_model.to_dict()
+        payload["encounter_status"] = encounter.status if encounter else None
+        payload["linked_suggestion_status"] = linked_sugg.status if linked_sugg else None
+        return jsonify(payload), 200
+
+    except QueryStatusError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 409
+
+    except Exception:
+        db.session.rollback()
+        return jsonify({"error": "Failed to close query"}), 500

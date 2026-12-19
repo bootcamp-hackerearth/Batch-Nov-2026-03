@@ -6,3 +6,5 @@ from coding.api.models.suggestion import SuggestionModel
 from coding.api.models.query import QueryModel
 from coding.api.models.final_code import FinalCodeModel
 from coding.api.models.drg_result import DRGResultModel
+from coding.api.models.drg_reference import DRGReferenceModel
+from coding.api.models.audit_sample import AuditSampleModel
