@@ -1,0 +1,829 @@
+{
+  "info": {
+    "name": "Medical Coding End-to-End Workflow API",
+    "description": "Complete Postman collection for the Medical Coding Flask + SQLAlchemy + MySQL API covering Encounters, Clinical Notes, DOS Code Validation, Suggestions & Confidence Routing, Queries, Encounter Finalisation, MS-DRG Grouping, and Upcoding Audit Sampling.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5000",
+      "type": "string"
+    },
+    {
+      "key": "enc_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "note_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sugg_id_dx",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sugg_id_px",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sugg_id_queried",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "query_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Create Encounter",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('enc_id', body.enc_id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient_ref\": \"Patient/PAT-2025-1001\",\n  \"setting\": \"inpatient\",\n  \"admit_date\": \"2025-05-12\",\n  \"discharge_date\": \"2025-05-15\",\n  \"dos\": \"2025-05-12\",\n  \"payer\": \"Medicare Part A\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "1b. Retrieve Encounter by ID",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "1c. List Encounters",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters?setting=inpatient",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters"
+          ],
+          "query": [
+            {
+              "key": "setting",
+              "value": "inpatient"
+            }
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "2. Add Clinical Note",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('note_id', pm.response.json().note_id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"author_role\": \"physician\",\n  \"signed_at\": \"2025-05-15T14:20:00Z\",\n  \"text\": \"Assessment: ST elevation myocardial infarction involving left anterior descending coronary artery.\\nProcedure: Dilation of coronary artery, one artery with drug-eluting intraluminal device, percutaneous approach.\\nPMH: History of essential hypertension.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/notes",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "notes"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2b. Retrieve Clinical Notes",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/notes",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "notes"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "3. Validate ICD-10-CM & ICD-10-PCS Codes by DOS",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"enc_id\": \"{{enc_id}}\",\n  \"codes\": [\n    { \"code\": \"I21.02\", \"system\": \"ICD-10-CM\" },\n    { \"code\": \"027034Z\", \"system\": \"ICD-10-PCS\" },\n    { \"code\": \"I21\", \"system\": \"ICD-10-CM\" }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/codes/validate",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "codes",
+            "validate"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3b. List Active Code Sets for DOS",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/code-sets?dos=2025-05-12",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "code-sets"
+          ],
+          "query": [
+            {
+              "key": "dos",
+              "value": "2025-05-12"
+            }
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "4. Generate & Route Suggestions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const list = pm.response.json();",
+              "if (Array.isArray(list)) {",
+              "  const dx = list.find(s => s.code === 'I2102' && s.status === 'pending') || list.find(s => s.type === 'dx' && s.status === 'pending') || list.find(s => s.status === 'pending');",
+              "  const px = list.find(s => s.code === '027034Z' && s.status === 'pending') || list.find(s => s.type === 'px' && s.status === 'pending');",
+              "  const queried = list.find(s => s.status === 'queried');",
+              "  if (dx) pm.collectionVariables.set('sugg_id_dx', dx.sugg_id);",
+              "  if (px) pm.collectionVariables.set('sugg_id_px', px.sugg_id);",
+              "  if (queried) {",
+              "    pm.collectionVariables.set('sugg_id_queried', queried.sugg_id);",
+              "    if (queried.query_id) pm.collectionVariables.set('query_id', queried.query_id);",
+              "  }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/suggest",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "suggest"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "5. Retrieve Suggestions for Encounter",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "const list = Array.isArray(body) ? body : (body.suggestions || []);",
+              "const dx = list.find(s => s.code === 'I2102' && s.status === 'pending') || list.find(s => s.type === 'dx' && s.status === 'pending') || list.find(s => s.status === 'pending');",
+              "const px = list.find(s => s.code === '027034Z' && s.status === 'pending') || list.find(s => s.type === 'px' && s.status === 'pending');",
+              "const queried = list.find(s => s.status === 'queried');",
+              "if (dx) pm.collectionVariables.set('sugg_id_dx', dx.sugg_id);",
+              "if (px) pm.collectionVariables.set('sugg_id_px', px.sugg_id);",
+              "if (queried) {",
+              "  pm.collectionVariables.set('sugg_id_queried', queried.sugg_id);",
+              "  if (queried.query_id) pm.collectionVariables.set('query_id', queried.query_id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/suggestions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "suggestions"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "5b. Coder Worklist (Pending)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/worklist?status=pending",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "worklist"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "pending"
+            }
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "6a. Accept Pending Diagnosis Suggestion (I2102)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"accept\",\n  \"coder_id\": \"CODER-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/suggestions/{{sugg_id_dx}}/decision",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "suggestions",
+            "{{sugg_id_dx}}",
+            "decision"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "6b. Accept Pending Procedure Suggestion (027034Z)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"accept\",\n  \"coder_id\": \"CODER-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/suggestions/{{sugg_id_px}}/decision",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "suggestions",
+            "{{sugg_id_px}}",
+            "decision"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "7. Retrieve Queries for Encounter",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/queries",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "queries"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "7b. Create Manual Query",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"question\": \"Please clarify the specificity of the coronary lesion.\",\n  \"options\": [\"I2102\", \"I2109\"]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/queries",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "queries"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "8. Submit Query Response (Sets status: answered & Unlocks Suggestion)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"response\": \"clinically undetermined\",\n  \"clinician_id\": \"DR-101\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/queries/{{query_id}}/response",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "queries",
+            "{{query_id}}",
+            "response"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "8b. Reject Resolved Low-Confidence Suggestion",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"reject\",\n  \"coder_id\": \"CODER-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/suggestions/{{sugg_id_queried}}/decision",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "suggestions",
+            "{{sugg_id_queried}}",
+            "decision"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9. Finalise Encounter",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"codes\": [\n    {\n      \"code\": \"I21.02\",\n      \"type\": \"dx\",\n      \"seq\": 1,\n      \"poa\": \"Y\",\n      \"is_principal\": true\n    },\n    {\n      \"code\": \"027034Z\",\n      \"type\": \"px\",\n      \"seq\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/finalise",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "finalise"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9b. Retrieve Final Codes",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/final-codes",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "final-codes"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "10. Lookup MS-DRG Reference (From data/ms-drg/*.txt in MySQL)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/drg/reference?code=322&dos=2025-05-15",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "drg",
+            "reference"
+          ],
+          "query": [
+            {
+              "key": "code",
+              "value": "322"
+            },
+            {
+              "key": "dos",
+              "value": "2025-05-15"
+            }
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "10b. Group Finalised Inpatient Encounter into MS-DRG",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"initial_drg_code\": \"399\",\n  \"finalised_date\": \"2025-05-16\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/drg",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "drg"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10c. Retrieve Encounter DRG Result",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/drg",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "drg"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "11. Check Encounter Upcoding Audit Eligibility",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/encounters/{{enc_id}}/audit",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "encounters",
+            "{{enc_id}}",
+            "audit"
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "11b. List All Eligible Encounters for Upcoding Audit",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/audit/eligible?year=2025&month=5",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "audit",
+            "eligible"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "2025"
+            },
+            {
+              "key": "month",
+              "value": "5"
+            }
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    },
+    {
+      "name": "12. Run Upcoding Audit Sampling (Persists to audit_sample)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"year\": 2025,\n  \"month\": 5,\n  \"sample_pct\": 100,\n  \"seed\": 42,\n  \"persist\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/audit/sample",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "audit",
+            "sample"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12b. Retrieve Persisted Audit Samples",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/v1/audit/samples?year=2025&month=5",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "audit",
+            "samples"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "2025"
+            },
+            {
+              "key": "month",
+              "value": "5"
+            }
+          ]
+        },
+        "header": []
+      },
+      "response": []
+    }
+  ]
+}
