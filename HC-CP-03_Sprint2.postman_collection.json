@@ -1,0 +1,554 @@
+{
+  "info": {
+    "name": "HC-CP-03 Sprint 2 - Demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Local synthetic demo. Run in order with No Environment. Each run creates two encounters and persists decisions and a query. Use a local test database with seeded FY2025-APR reference data. Monthly totals depend on existing records."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000/api/v1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Inpatient coding and audit",
+      "item": [
+        {
+          "name": "01 Create inpatient encounter",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/encounters",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_ref\": \"DEMO-{{$guid}}\",\n  \"setting\": \"inpatient\",\n  \"admit_date\": \"2025-06-03\",\n  \"discharge_date\": \"2025-06-05\",\n  \"dos\": \"2025-06-03\",\n  \"payer\": \"Medicare\",\n  \"initial_drg_code\": \"392\",\n  \"notes\": [\n    {\n      \"author_role\": \"physician\",\n      \"text\": \"Diagnosis: Acute appendicitis with localized peritonitis, without perforation or gangrene. Procedure: Resection of Appendix, Percutaneous Endoscopic Approach.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"demoEnc\", \"demoDx\", \"demoExtra\", \"demoPx\"].forEach(k => pm.collectionVariables.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"01 Create inpatient encounter\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.enc_id).to.be.a(\"string\").and.not.empty;",
+                  "    pm.collectionVariables.set(\"demoEnc\", data.enc_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Generate suggestions and verify evidence",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/encounters/{{demoEnc}}/suggest",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"demoDx\", \"demoExtra\", \"demoPx\"].forEach(k => pm.collectionVariables.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"02 Generate suggestions and verify evidence\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an(\"array\");",
+                  "    const ids = {};",
+                  "    for (const [code,key] of [[\"K3530\",\"demoDx\"],[\"K659\",\"demoExtra\"],[\"0DTJ4ZZ\",\"demoPx\"]]) {",
+                  "        const matches = data.filter(s => s.code === code);",
+                  "        pm.expect(matches.length,code).to.equal(1);",
+                  "        const s = matches[0];",
+                  "        pm.expect(s.enc_id).to.equal(pm.collectionVariables.get(\"demoEnc\"));",
+                  "        pm.expect(s.status).to.equal(\"pending\");",
+                  "        pm.expect(s.evidence_sentence_no).to.be.above(0);",
+                  "        pm.expect(s.evidence_text).to.be.a(\"string\").and.not.empty;",
+                  "        pm.expect(s.sugg_id).to.be.a(\"string\").and.not.empty;",
+                  "        ids[key]=s.sugg_id;",
+                  "    }",
+                  "    Object.keys(ids).forEach(k => pm.collectionVariables.set(k,ids[k]));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Get pending worklist",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/worklist?status=pending",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"03 Get pending worklist\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Accept K3530",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/suggestions/{{demoDx}}/decision",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"accept\",\n  \"coder_id\": \"CODER001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"04 Accept K3530\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"accepted\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Reject K659",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/suggestions/{{demoExtra}}/decision",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"reject\",\n  \"coder_id\": \"CODER001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"05 Reject K659\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"rejected\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Accept 0DTJ4ZZ",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/suggestions/{{demoPx}}/decision",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"accept\",\n  \"coder_id\": \"CODER001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"06 Accept 0DTJ4ZZ\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"accepted\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Finalise encounter",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/encounters/{{demoEnc}}/finalise",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codes\": [\n    {\n      \"code\": \"K3530\",\n      \"type\": \"dx\",\n      \"seq\": 1,\n      \"poa\": \"Y\",\n      \"is_principal\": true\n    },\n    {\n      \"code\": \"0DTJ4ZZ\",\n      \"type\": \"px\",\n      \"seq\": 2,\n      \"is_principal\": false\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"07 Finalise encounter\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"final\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Group final codes",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/encounters/{{demoEnc}}/group",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"08 Group final codes\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.drg_code).to.equal(\"399\");",
+                  "    pm.expect(data.drg_version).to.equal(\"FY2025-APR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Get monthly audit (UTC)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/audit/monthly?year={{demoYear}}&month={{demoMonth}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = new Date();",
+                  "pm.variables.set(\"demoYear\", now.getUTCFullYear());",
+                  "pm.variables.set(\"demoMonth\", now.getUTCMonth()+1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"09 Get monthly audit (UTC)\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.sample_percentage).to.equal(10);",
+                  "    pm.expect(data.selected_ids.length).to.equal(data.selected_count);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Clinician query and blocked finalisation",
+      "item": [
+        {
+          "name": "10 Create separate query encounter",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/encounters",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient_ref\": \"QUERY-{{$guid}}\",\n  \"setting\": \"inpatient\",\n  \"admit_date\": \"2025-06-03\",\n  \"discharge_date\": \"2025-06-05\",\n  \"dos\": \"2025-06-03\",\n  \"notes\": [\n    {\n      \"author_role\": \"physician\",\n      \"text\": \"Diagnosis: Pneumonia, unspecified organism.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"demoQueryEnc\", \"demoQuery\"].forEach(k => pm.collectionVariables.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"10 Create separate query encounter\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.enc_id).to.be.a(\"string\").and.not.empty;",
+                  "    pm.collectionVariables.set(\"demoQueryEnc\", data.enc_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 Create clinician query",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/encounters/{{demoQueryEnc}}/queries",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Can the organism be specified?\",\n  \"options\": [\n    \"Unspecified\",\n    \"Other\",\n    \"Clinically undetermined\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "[\"demoQuery\"].forEach(k => pm.collectionVariables.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"11 Create clinician query\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.query_id).to.be.a(\"string\").and.not.empty;",
+                  "    pm.collectionVariables.set(\"demoQuery\", data.query_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 T-02 Open query blocks finalisation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/encounters/{{demoQueryEnc}}/finalise",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codes\": [\n    {\n      \"code\": \"J189\",\n      \"type\": \"dx\",\n      \"seq\": 1,\n      \"poa\": \"Y\",\n      \"is_principal\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"12 T-02 Open query blocks finalisation\", function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.error).to.match(/quer/i);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 Record clinician response",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/queries/{{demoQuery}}/response",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response\": \"Unspecified\",\n  \"clinician_id\": \"CLIN001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"13 Record clinician response\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"answered\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 Close answered query",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/queries/{{demoQuery}}/close",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reviewer_id\": \"CODER001\",\n  \"reviewer_role\": \"coder\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"14 Close answered query\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal(\"closed\");",
+                  "    pm.expect(data.unresolved_queries).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
