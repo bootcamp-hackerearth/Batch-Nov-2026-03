@@ -106,18 +106,6 @@ Run the end-to-end CLI pipeline:
 python main.py
 ```
 
-View all supported CLI arguments with `python main.py --help`:
-
-| Argument | Description |
-|---|---|
-| `-h`, `--help` | Display command-line help and exit. |
-| `--data-dir DATA_DIR` | Path to reference data directory (default: `data`). |
-| `--encounter ENCOUNTER` | Optional encounter UUID or `patient_ref` (e.g., `Patient/PAT-2025-1001`). |
-| `--interactive` | Prompt interactively to answer clinician queries. |
-| `--audit-pct AUDIT_PCT` | Upcoding audit sample percentage (default: `10`). |
-| `--seed SEED` | Random seed for reproducible audit sampling (default: `42`). |
-
----
 
 ## Project Structure
 
@@ -139,7 +127,7 @@ View all supported CLI arguments with `python main.py --help`:
 │   ├── routing/             # Confidence routing (>=0.80 pending / <0.80 queried) & Query lifecycle
 │   ├── suggest/             # sentences.py, rules.py, classifier.py, evidence.py
 │   └── tests/               # Unit, integration, migration, and Flask API pytest suites
-├── data/                    # ICD-10-CM, ICD-10-PCS, and MS-DRG Table 5 text files
+├── data/                    # ICD-10-CM, ICD-10-PCS, and MS-DRG Table text files
 ├── migrations/              # Flask-Migrate / Alembic revision scripts
 ├── config.py                # Shared workflow constants (thresholds, SLA, seed)
 ├── main.py                  # Standalone CLI entrypoint
@@ -199,23 +187,6 @@ Create Encounter (open)
 
 ---
 
-## Database Schema (MySQL)
-
-Managed via SQLAlchemy models and Flask-Migrate (`migrations/versions/`):
-
-- `code_set` — Versioned ICD-10-CM, ICD-10-PCS, and DRG code sets with effective date bounds.
-- `code` — Individual codes (`code_set_id`, `code` composite PK), descriptions, and billable flags.
-- `drg_reference` — MS-DRG Table 5 reference records (`mdc`, `drg_type`, relative `weight`) linked to `code_set`.
-- `encounter` — Inpatient/outpatient encounters (`status`: `open`, `suggested`, `queried`, `coded`, `final`).
-- `note` — Clinical notes linked to `encounter`.
-- `suggestion` — Generated candidate codes with `confidence`, evidence traceability (`evidence_note_id`, `evidence_sentence_no`, `evidence_text`), routing `status`, `coder_id`, and `decided_at`.
-- `query` — Clinician queries linked to `encounter` (and optionally `suggestion.sugg_id`) with JSON `options`, `response`, `clinician_id`, `created_at`, and `due_at`.
-- `final_code` — Final claim-ready sequenced codes (`enc_id`, `seq` composite PK), `code_set_id`, `poa`, and `is_principal`.
-- `drg_result` — MS-DRG grouping output (`drg_code`, `drg_version`, `grouped_at`) plus optional audit weight fields.
-- `audit_sample` — Persisted upcoding audit sample selections linked to `encounter`.
-
----
-
 ## Testing
 
 ### Automated Tests (`pytest`)
@@ -224,11 +195,8 @@ Managed via SQLAlchemy models and Flask-Migrate (`migrations/versions/`):
 # Run Flask API, workflow, and Alembic migration tests
 pytest coding/tests/test_api.py -v
 
-# Run all API and unit tests (fast suite)
-pytest coding/tests --ignore=coding/tests/test_integration.py -v
-
-# Run full CLI end-to-end integration tests
-pytest coding/tests/test_integration.py -v
+# Run all tests 
+pytest coding/tests 
 ```
 
 ### Postman Testing
