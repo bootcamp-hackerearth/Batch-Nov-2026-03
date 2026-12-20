@@ -24,6 +24,26 @@ def release_for(discharge_date: date) -> str:
     return f"FY{get_fiscal_year(discharge_date)}-{period}"
 
 
+# Restricted to one principal diagnosis, no other diagnoses or procedures.
+# These entries were checked in both CMS manuals listed in DRG_CASES.md.
+_SINGLE_DX = {
+    "J411": "192", "J418": "192", "J42": "192", "J431": "192", "J432": "192",
+    "J120": "195", "J121": "195", "J122": "195", "J123": "195", "J189": "195",
+    "J200": "203", "J201": "203", "J202": "203", "J203": "203", "J204": "203",
+    "R042": "204", "R051": "204", "R052": "204", "R053": "204", "R059": "204",
+}
+
+SINGLE_DX_BY_VERSION = {
+    "FY2025-APR": _SINGLE_DX.copy(),
+    "FY2026-OCT": _SINGLE_DX.copy(),
+}
+
+
+def lookup_single_dx(code: str, discharge_date: date):
+    version = release_for(discharge_date)
+    return SINGLE_DX_BY_VERSION.get(version, {}).get(normalize_code(code))
+
+
 def lookup_drg(
     diagnosis_code: str,
     procedure_code: str,

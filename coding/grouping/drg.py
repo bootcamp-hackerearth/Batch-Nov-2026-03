@@ -1,5 +1,5 @@
 import logging
-from coding.grouping.rules import lookup_drg, release_for
+from coding.grouping.rules import lookup_drg, lookup_single_dx, release_for
 from typing import Callable, Optional
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -180,6 +180,16 @@ def group_final_codes(
 
     validate_encounter_status(status)
     validate_patient_type(patient_type)
+
+    # Never infer absence of complications from just the first code.
+    if len(final_codes) == 1:
+        item = final_codes[0]
+        if (item.encounter_id == enc_id and item.code_type == "ICD-10-CM"
+                and item.seq == 1 and getattr(item, "is_principal", True)
+                and isinstance(item.code, str) and isinstance(discharge_date, date)):
+            drg = lookup_single_dx(item.code, discharge_date)
+            if drg:
+                return create_drg_result(enc_id, drg, release_for(discharge_date))
 
     diagnosis_code, procedure_code = extract_grouping_codes(
         enc_id,

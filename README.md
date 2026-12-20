@@ -218,7 +218,7 @@ python -m flask --app app:create_app routes
 
 The first command runs the suite. The next three rerun focused subsets. The finalisation API tests use an isolated in-memory SQLite database. The Postman collection exercises the running Flask service.
 
-**DRG coverage.** The current rules support four diagnosis and procedure combinations for FY2025-APR. Release selection rejects dates without configured rules. The 20 synthetic regression encounters in `data/drg_regression_cases.csv` reuse these mappings. T-05 still requires verification against 20 independently labelled encounters. Additional fiscal releases require their own verified mappings.
+**DRG coverage.** The four procedure examples and their 20 regression encounters remain specific to FY2025-APR. A separate [T-05 case set](DRG_CASES.md) covers 20 distinct single-diagnosis respiratory examples across FY2025-APR and FY2026-OCT. Expected results come from the CMS manuals. Independent grouper validation is pending. Grouping rules and audit weights are separate. FY2026-OCT audit weights require a matching Table 5 file.
 
 ## SQL reports
 
