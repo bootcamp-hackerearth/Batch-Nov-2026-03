@@ -27,12 +27,14 @@ class NoActiveCodeSetsError(ValueError):
 def generate_and_route_suggestions(
     encounter: EncounterModel,
     notes: list[NoteModel],
+    existing_keys: set[tuple[str, str]] | None = None,
 ) -> tuple[list[SuggestionModel], list[QueryModel]]:
     """Run sentences -> rules -> classifier -> evidence -> confidence routing.
 
     Suggestions with confidence >= 0.80 are routed to 'pending'.
     Suggestions with confidence < 0.80 are routed to 'queried' and automatically
     generate an open clinician QueryModel linked to the suggestion.
+    Any (code_set_id, code) pair already in ``existing_keys`` is skipped to prevent duplicates.
     """
     active_code_sets = build_active_code_sets_from_db(encounter.dos)
     if not active_code_sets:
@@ -44,6 +46,7 @@ def generate_and_route_suggestions(
     classifier = CodeSuggestionClassifier()
     evidence_processor = EvidenceProcessor()
     best_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    skip_keys = existing_keys or set()
 
     for note in notes:
         sentences = split_sentences(note.text)
@@ -62,6 +65,8 @@ def generate_and_route_suggestions(
 
         for item in note_suggestions:
             key = (str(item["code_set_id"]), str(item["code"]))
+            if key in skip_keys:
+                continue
             existing = best_by_key.get(key)
             if existing is None or float(item["confidence"]) > float(existing["confidence"]):
                 best_by_key[key] = item
@@ -129,5 +134,8 @@ def generate_and_route_suggestions(
             db.session.add(query_model)
             saved_queries.append(query_model)
 
-    encounter.status = "queried" if saved_queries else "suggested"
+    if saved_queries:
+        encounter.status = "queried"
+    elif encounter.status == "open":
+        encounter.status = "suggested"
     return saved_suggestions, saved_queries

@@ -46,14 +46,19 @@ def generate_suggestions(enc_id: str):
         .filter_by(enc_id=enc_id)
         .all()
     )
-    if existing_suggestions:
-        return jsonify([s.to_dict() for s in existing_suggestions]), 200
+    existing_keys = {(s.code_set_id, s.code) for s in existing_suggestions}
 
     try:
-        saved_suggestions, _saved_queries = generate_and_route_suggestions(encounter, notes)
-        db.session.commit()
+        new_suggestions, _new_queries = generate_and_route_suggestions(
+            encounter,
+            notes,
+            existing_keys=existing_keys,
+        )
+        if new_suggestions:
+            db.session.commit()
 
-        return jsonify([s.to_dict() for s in saved_suggestions]), 200
+        all_suggestions = existing_suggestions + new_suggestions
+        return jsonify([s.to_dict() for s in all_suggestions]), 200
 
     except NoActiveCodeSetsError as exc:
         db.session.rollback()
@@ -92,6 +97,27 @@ def list_encounter_suggestions(enc_id: str):
             "suggestions": [s.to_dict() for s in suggestions],
         }
     ), 200
+
+
+@suggestions_bp.route(
+    "/api/v1/suggestions/decision",
+    methods=["POST"],
+)
+@suggestions_bp.route(
+    "/api/v1/suggestions//decision",
+    methods=["POST"],
+    merge_slashes=False,
+)
+def missing_suggestion_id_decision():
+    """Return a clear error when sugg_id is missing/empty in the request URL."""
+    return jsonify(
+        {
+            "error": (
+                "Missing sugg_id in URL path (/api/v1/suggestions/<sugg_id>/decision). "
+                "Run Step 4 or Step 5 first and verify {{sugg_id_dx}} / {{sugg_id_px}} is not empty."
+            )
+        }
+    ), 400
 
 
 @suggestions_bp.route(
