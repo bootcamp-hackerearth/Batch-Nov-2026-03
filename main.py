@@ -626,9 +626,7 @@ def run_pipeline(
     encounters = build_hardcoded_encounters()
     if encounter_filter:
         encounters = [
-            e
-            for e in encounters
-            if encounter_filter in (e.enc_id, e.patient_ref)
+            e for e in encounters if encounter_filter in (e.enc_id, e.patient_ref)
         ]
         if not encounters:
             raise ValueError(f"Unknown encounter ID / patient_ref: {encounter_filter}")
@@ -665,7 +663,9 @@ def run_pipeline(
             )
 
         # 3. Validate candidate suggestions against DOS-active CodeSet & evidence (F-01, F-02, R-07)
-        print("\n[Step A] Reference Validation & Evidence Traceability (F-01, F-02, R-07):")
+        print(
+            "\n[Step A] Reference Validation & Evidence Traceability (F-01, F-02, R-07):"
+        )
         related_codes: dict[str, str] = {}
         batch_payload: list[dict] = []
         encounter.suggestions = generate_encounter_suggestions(encounter, icd10_sets)
@@ -675,7 +675,9 @@ def run_pipeline(
                 raise ValueError(
                     f"Suggestion {sugg.sugg_id} violates R-07 (missing evidence)."
                 )
-            code_set = select_code_set_for_dos(icd10_sets, sugg.code_type, encounter.dos)
+            code_set = select_code_set_for_dos(
+                icd10_sets, sugg.code_type, encounter.dos
+            )
             code_set.validate_on(encounter.dos)
             ref_code: Optional[Code] = code_set.get_code(sugg.code)
             if ref_code is None or not ref_code.is_billable():

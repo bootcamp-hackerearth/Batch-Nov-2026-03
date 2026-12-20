@@ -1,11 +1,9 @@
-
 """Clinical evidence processing and suggestion generation."""
 
 import math
 import re
 import uuid
 from typing import Any, Sequence
-
 
 # --------------------------------------------------
 # 1. Weights
@@ -94,7 +92,9 @@ FAMILY_PATTERN = re.compile(
 )
 
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
-_HARD_BOUNDARY = re.compile(r"[;\n]|\b(?:but|however|although|whereas)\b", re.IGNORECASE)
+_HARD_BOUNDARY = re.compile(
+    r"[;\n]|\b(?:but|however|although|whereas)\b", re.IGNORECASE
+)
 _SUFFIX_BOUNDARY = re.compile(
     r"[;,.\n]|\b(?:but|however|although|whereas|and|or|with|without|denies|denied|no)\b",
     re.IGNORECASE,
@@ -118,6 +118,7 @@ def _term_pattern(term: str) -> re.Pattern[str]:
 # --------------------------------------------------
 # 3. Section detection
 # --------------------------------------------------
+
 
 def detect_section(sentence: str, current_section: str = "general") -> str:
     """Identify the clinical section of a sentence."""
@@ -156,11 +157,16 @@ def analyze_sentences(sentences: Sequence[str]) -> dict[int, str]:
 # 4. Term & assertion detection
 # --------------------------------------------------
 
+
 def find_matched_terms(sentence: str, terms: Sequence[str]) -> list[str]:
     """Find medical terms present in the supporting sentence."""
     matched_terms = []
     for term in terms:
-        if isinstance(term, str) and term.strip() and _term_pattern(term).search(sentence):
+        if (
+            isinstance(term, str)
+            and term.strip()
+            and _term_pattern(term).search(sentence)
+        ):
             matched_terms.append(term)
     return matched_terms
 
@@ -168,7 +174,7 @@ def find_matched_terms(sentence: str, terms: Sequence[str]) -> list[str]:
 def _narrow_prefix(raw_prefix: str) -> str:
     """Keep only the active clause before the term while preserving negated lists."""
     splits = list(_HARD_BOUNDARY.finditer(raw_prefix))
-    prefix = raw_prefix[splits[-1].end():] if splits else raw_prefix
+    prefix = raw_prefix[splits[-1].end() :] if splits else raw_prefix
 
     if "," not in prefix:
         return prefix
@@ -204,19 +210,18 @@ def detect_assertion(
     if matches:
         # Use the last mention when a term appears multiple times in the sentence
         match = matches[-1]
-        prefix = _narrow_prefix(sentence[:match.start()])
-        suffix = sentence[match.end():]
+        prefix = _narrow_prefix(sentence[: match.start()])
+        suffix = sentence[match.end() :]
         end_match = _SUFFIX_BOUNDARY.search(suffix)
         if end_match:
-            suffix = suffix[:end_match.start()]
+            suffix = suffix[: end_match.start()]
     else:
         prefix = sentence
         suffix = ""
 
-    if (
-        DOUBLE_NEGATIVE_UNCERTAIN_PATTERN.search(prefix)
-        or DOUBLE_NEGATIVE_UNCERTAIN_PATTERN.search(suffix)
-    ):
+    if DOUBLE_NEGATIVE_UNCERTAIN_PATTERN.search(
+        prefix
+    ) or DOUBLE_NEGATIVE_UNCERTAIN_PATTERN.search(suffix):
         return "uncertain"
 
     if NEGATION_PATTERN.search(prefix) or POST_NEGATION_PATTERN.search(suffix):
@@ -246,6 +251,7 @@ def detect_assertion(
 # --------------------------------------------------
 # 5. Evidence strength & suggestion generation
 # --------------------------------------------------
+
 
 def calculate_evidence_strength(
     assertion: str,
@@ -349,20 +355,26 @@ class EvidenceProcessor:
             candidate = selected["candidate"]
             suggestion_type = "dx" if candidate["system"] == "ICD-10-CM" else "px"
 
-            suggestions.append({
-                "sugg_id": str(uuid.uuid4()),
-                "enc_id": enc_id,
-                "code": candidate["code"],
-                "code_set_id": candidate["code_set_id"],
-                "type": suggestion_type,
-                "confidence": selected["confidence"],
-                "evidence_note_id": evidence_note_id,
-                "evidence_sentence_no": candidate["sentence_number"],
-                "evidence_text": candidate["evidence"],
-                "status": "pending",
-            })
+            suggestions.append(
+                {
+                    "sugg_id": str(uuid.uuid4()),
+                    "enc_id": enc_id,
+                    "code": candidate["code"],
+                    "code_set_id": candidate["code_set_id"],
+                    "type": suggestion_type,
+                    "confidence": selected["confidence"],
+                    "evidence_note_id": evidence_note_id,
+                    "evidence_sentence_no": candidate["sentence_number"],
+                    "evidence_text": candidate["evidence"],
+                    "status": "pending",
+                }
+            )
 
         suggestions.sort(
-            key=lambda item: (-item["confidence"], item["evidence_sentence_no"], str(item["code"]))
+            key=lambda item: (
+                -item["confidence"],
+                item["evidence_sentence_no"],
+                str(item["code"]),
+            )
         )
         return suggestions

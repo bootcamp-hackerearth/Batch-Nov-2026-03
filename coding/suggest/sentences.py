@@ -3,10 +3,7 @@ import re
 try:
     import pysbd  # type: ignore[import-untyped]
 
-    segmenter = pysbd.Segmenter(
-        language="en",
-        clean=False
-    )
+    segmenter = pysbd.Segmenter(language="en", clean=False)
 except ImportError:  #  when pysbd is not installed
     pysbd = None
 
@@ -25,26 +22,88 @@ except ImportError:  #  when pysbd is not installed
 
 # Abbreviations that precede a capitalized word within the same sentence
 TITLE_ABBREVIATIONS = {
-    "dr.", "mr.", "mrs.", "ms.", "prof.", "jr.", "sr.",
-    "no.", "fig.", "ref.", "dept.", "hosp.",
-    "pt.", "hx.", "dx.", "tx.", "rx.", "sx.",
+    "dr.",
+    "mr.",
+    "mrs.",
+    "ms.",
+    "prof.",
+    "jr.",
+    "sr.",
+    "no.",
+    "fig.",
+    "ref.",
+    "dept.",
+    "hosp.",
+    "pt.",
+    "hx.",
+    "dx.",
+    "tx.",
+    "rx.",
+    "sx.",
 }
 
 ABBREVIATIONS = [
     # Titles and general
-    "Dr.", "Mr.", "Mrs.", "Ms.", "Prof.", "Jr.", "Sr.",
-    "e.g.", "i.e.", "etc.", "vs.", "approx.", "est.",
-    "No.", "Fig.", "Ref.", "Dept.", "Hosp.",
-
+    "Dr.",
+    "Mr.",
+    "Mrs.",
+    "Ms.",
+    "Prof.",
+    "Jr.",
+    "Sr.",
+    "e.g.",
+    "i.e.",
+    "etc.",
+    "vs.",
+    "approx.",
+    "est.",
+    "No.",
+    "Fig.",
+    "Ref.",
+    "Dept.",
+    "Hosp.",
     # Clinical abbreviations
-    "Pt.", "Hx.", "Dx.", "Tx.", "Rx.", "Sx.",
-    "y.o.", "mo.", "neg.", "pos.", "avg.", "max.",
-    "b.i.d.", "t.i.d.", "q.i.d.",
-    "q.d.", "q.o.d.", "q.a.m.", "q.p.m.", "q.h.",
-    "p.r.n.", "h.s.", "a.c.", "p.c.", "u.d.",
-    "p.o.", "i.v.", "i.m.", "s.c.", "subq.", "s.l.", "p.r.",
-    "o.d.", "o.s.", "o.u.", "a.d.", "a.s.", "a.u.",
-    "temp.", "wt.", "ht.",
+    "Pt.",
+    "Hx.",
+    "Dx.",
+    "Tx.",
+    "Rx.",
+    "Sx.",
+    "y.o.",
+    "mo.",
+    "neg.",
+    "pos.",
+    "avg.",
+    "max.",
+    "b.i.d.",
+    "t.i.d.",
+    "q.i.d.",
+    "q.d.",
+    "q.o.d.",
+    "q.a.m.",
+    "q.p.m.",
+    "q.h.",
+    "p.r.n.",
+    "h.s.",
+    "a.c.",
+    "p.c.",
+    "u.d.",
+    "p.o.",
+    "i.v.",
+    "i.m.",
+    "s.c.",
+    "subq.",
+    "s.l.",
+    "p.r.",
+    "o.d.",
+    "o.s.",
+    "o.u.",
+    "a.d.",
+    "a.s.",
+    "a.u.",
+    "temp.",
+    "wt.",
+    "ht.",
 ]
 
 
@@ -69,14 +128,11 @@ def protect_abbreviations(text: str):
     # ordinary words (e.g. "chest.", "symptoms.", "right.") are not matched.
     for abbreviation in sorted(ABBREVIATIONS, key=len, reverse=True):
         is_title = abbreviation.lower() in TITLE_ABBREVIATIONS
-        pattern = re.compile(
-            r"(?<!\w)" + re.escape(abbreviation),
-            re.IGNORECASE
-        )
+        pattern = re.compile(r"(?<!\w)" + re.escape(abbreviation), re.IGNORECASE)
 
         def replace_abbr(match, _is_title=is_title):
             matched_text = match.group()
-            after = text[match.end():]
+            after = text[match.end() :]
 
             # If a non-title abbreviation is immediately followed by a new
             # capitalized sentence, keep the final period exposed so the
@@ -96,30 +152,21 @@ def protect_abbreviations(text: str):
         placeholder = create_placeholder(match.group(1) + ".")
         return placeholder + match.group(2)
 
-    text = re.sub(
-        r'\b([A-Z])\.(\s*[A-Z][a-z])',
-        protect_initial,
-        text
-    )
+    text = re.sub(r"\b([A-Z])\.(\s*[A-Z][a-z])", protect_initial, text)
 
     # Protect units when followed by a lowercase continuation (with or without space)
     def protect_unit(match):
         return create_placeholder(match.group())
 
     text = re.sub(
-        r'\b(?:mL|mg|mcg|kg|hr|min|wk)\.(?=\s*[a-z])',
+        r"\b(?:mL|mg|mcg|kg|hr|min|wk)\.(?=\s*[a-z])",
         protect_unit,
         text,
-        flags=re.IGNORECASE
+        flags=re.IGNORECASE,
     )
 
     # Protect q.4h., q.6h., etc.
-    text = re.sub(
-        r'\bq\.\d+h\.',
-        protect_unit,
-        text,
-        flags=re.IGNORECASE
-    )
+    text = re.sub(r"\bq\.\d+h\.", protect_unit, text, flags=re.IGNORECASE)
 
     return text, protected
 
@@ -140,18 +187,10 @@ def _split_line(line: str) -> list[str]:
     text, protected = protect_abbreviations(line)
 
     # Handle missing spaces before uppercase beginnings
-    text = re.sub(
-        r'(?<=[a-z])\.(?=[A-Z])',
-        '. ',
-        text
-    )
+    text = re.sub(r"(?<=[a-z])\.(?=[A-Z])", ". ", text)
 
     # Handle missing spaces before lowercase beginnings
-    text = re.sub(
-        r'(?<=[.!?])(?=[a-z])',
-        ' ',
-        text
-    )
+    text = re.sub(r"(?<=[.!?])(?=[a-z])", " ", text)
 
     # Segment sentences
     sentences = segmenter.segment(text)

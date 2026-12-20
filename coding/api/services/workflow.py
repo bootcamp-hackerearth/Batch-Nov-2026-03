@@ -6,7 +6,9 @@ def refresh_encounter_status(encounter) -> None:
     if encounter.status in ("final", "grouped"):
         return
 
-    if any(query.status in ("open", "answered", "escalated") for query in encounter.queries):
+    if any(
+        query.status in ("open", "answered", "escalated") for query in encounter.queries
+    ):
         encounter.status = "queried"
         return
 

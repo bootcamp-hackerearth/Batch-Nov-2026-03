@@ -5,7 +5,6 @@ from functools import lru_cache
 import re
 from typing import Any
 
-
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 _PAREN_PATTERN = re.compile(r"\s*\([^)]*\)")
 _TRAILING_UNSPECIFIED_PATTERN = re.compile(
@@ -21,7 +20,9 @@ def normalize_text(text: str) -> str:
 
 def _get_field(obj: Any, name: str, default: Any = None) -> Any:
     """Read a field from either a dict or an object."""
-    return obj.get(name, default) if isinstance(obj, dict) else getattr(obj, name, default)
+    return (
+        obj.get(name, default) if isinstance(obj, dict) else getattr(obj, name, default)
+    )
 
 
 @lru_cache(maxsize=4096)
@@ -82,7 +83,9 @@ def _get_codes(code_set: Any) -> list[Any]:
     if isinstance(code_set, dict):
         if "codes" in code_set:
             codes = code_set["codes"]
-        elif any(k in code_set for k in ("code_set_id", "system", "code_set", "version")):
+        elif any(
+            k in code_set for k in ("code_set_id", "system", "code_set", "version")
+        ):
             return []
         else:
             codes = code_set
@@ -135,18 +138,20 @@ def match_sentence(
 
         matched_terms = find_matching_terms(sentence, get_record_terms(code_obj))
         if matched_terms:
-            candidates.append({
-                "code": _get_field(code_obj, "code"),
-                "description": _get_field(code_obj, "description"),
-                "code_set_id": _get_field(code_obj, "code_set_id") or cs_id,
-                "system": _get_field(code_obj, "system") or cs_system,
-                "version": _get_field(code_obj, "version") or cs_version,
-                "billable": billable,
-                "sentence_number": sentence_number,
-                "evidence": sentence,
-                "matched_terms": matched_terms,
-                "rule_match": True,
-            })
+            candidates.append(
+                {
+                    "code": _get_field(code_obj, "code"),
+                    "description": _get_field(code_obj, "description"),
+                    "code_set_id": _get_field(code_obj, "code_set_id") or cs_id,
+                    "system": _get_field(code_obj, "system") or cs_system,
+                    "version": _get_field(code_obj, "version") or cs_version,
+                    "billable": billable,
+                    "sentence_number": sentence_number,
+                    "evidence": sentence,
+                    "matched_terms": matched_terms,
+                    "rule_match": True,
+                }
+            )
 
     return candidates
 

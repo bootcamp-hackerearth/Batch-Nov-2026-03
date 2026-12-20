@@ -1,4 +1,5 @@
 """Validation and normalization for direct patient encounter JSON."""
+
 from datetime import date
 from typing import Any
 

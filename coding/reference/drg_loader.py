@@ -215,7 +215,7 @@ class DRGCode(DRGSet):
 
 
 def load_drg(
-    base_dir: str|Path = Path("data"),
+    base_dir: str | Path = Path("data"),
     periods: Optional[Iterable[str]] = None,
 ) -> dict[str, DRGSet]:
     """

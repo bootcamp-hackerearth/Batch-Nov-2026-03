@@ -13,16 +13,13 @@ def check_confidence(confidence):
 
     return "queried"
 
+
 @timing
 def route_suggestion(enc_id, confidence, code, related_code):
     status = check_confidence(confidence)
 
     if status == "queried":
-        query = Query(
-            enc_id,
-            "Please confirm the diagnosis",
-            [code, related_code]
-        )
+        query = Query(enc_id, "Please confirm the diagnosis", [code, related_code])
         return status, query
 
     return status, None

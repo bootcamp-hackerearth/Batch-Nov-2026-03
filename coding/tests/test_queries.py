@@ -16,9 +16,7 @@ def test_query_creation(query):
 
 
 def test_query_options(query):
-    assert query.options == [
-        "J18.9", "J40", "other", "clinically undetermined"
-    ]
+    assert query.options == ["J18.9", "J40", "other", "clinically undetermined"]
 
 
 def test_invalid_options():

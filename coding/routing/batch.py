@@ -13,10 +13,7 @@ def process_batch(suggestions, related_codes):
                 raise ValueError("Alternative code is required")
 
         status, query = route_suggestion(
-            suggestion["enc_id"],
-            suggestion["confidence"],
-            code,
-            related_code
+            suggestion["enc_id"], suggestion["confidence"], code, related_code
         )
 
         suggestion["status"] = status

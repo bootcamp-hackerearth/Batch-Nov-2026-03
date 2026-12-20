@@ -5,6 +5,7 @@ Revises: d9702d31ae11
 Create Date: 2026-12-16
 
 """
+
 from alembic import op
 import sqlalchemy as sa
 
@@ -15,8 +16,12 @@ depends_on = None
 
 
 def upgrade():
-    op.alter_column("encounter", "status", existing_type=sa.String(16), server_default="open")
+    op.alter_column(
+        "encounter", "status", existing_type=sa.String(16), server_default="open"
+    )
 
 
 def downgrade():
-    op.alter_column("encounter", "status", existing_type=sa.String(16), server_default=None)
+    op.alter_column(
+        "encounter", "status", existing_type=sa.String(16), server_default=None
+    )

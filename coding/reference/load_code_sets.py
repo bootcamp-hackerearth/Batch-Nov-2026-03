@@ -98,7 +98,7 @@ class CodeSet:
         Returns:
             dict[str, Code]: Dictionary with medical code as key and Code object as value
         """
-        with open(fpath, encoding='utf-8', errors='replace') as f:
+        with open(fpath, encoding="utf-8", errors="replace") as f:
             for line in f:
                 cleaned = line.rstrip("\r\n")
                 if not cleaned:
@@ -167,7 +167,7 @@ def _date_bounds(year: int, period: str) -> tuple[date, date]:
     return date(year, 4, 1), date(year, 9, 30)
 
 
-def load_icd10(base_dir: str|Path = Path("data")) -> dict[str, CodeSet]:
+def load_icd10(base_dir: str | Path = Path("data")) -> dict[str, CodeSet]:
     """
     Loads all ICD-10-CM and ICD-10-PCS order files into a dictionary.
 

@@ -37,30 +37,45 @@ def test_finalise_valid_encounter():
         FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True),
         FinalCode("ENC-001", "J18.9", "ICD-10-CM", seq=2, poa="N", is_principal=False),
     ]
-    assert finalise_encounter(enc, [_suggestion("accepted")], [_query("closed")], codes).status == "final"
+    assert (
+        finalise_encounter(
+            enc, [_suggestion("accepted")], [_query("closed")], codes
+        ).status
+        == "final"
+    )
 
 
 def test_t02_unresolved_query_blocks_finalisation():
-    codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)]
+    codes = [
+        FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)
+    ]
     for bad_status in ("open", "answered", "escalated"):
         with pytest.raises(FinalisationError, match="unresolved query"):
-            finalise_encounter(_encounter(), [_suggestion()], [_query(bad_status)], codes)
+            finalise_encounter(
+                _encounter(), [_suggestion()], [_query(bad_status)], codes
+            )
 
 
 def test_pending_suggestion_blocks_finalisation():
-    codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)]
+    codes = [
+        FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)
+    ]
     with pytest.raises(FinalisationError, match="pending suggestion"):
         finalise_encounter(_encounter(), [_suggestion("pending")], [], codes)
 
 
 def test_queried_suggestion_blocks_finalisation():
-    codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)]
+    codes = [
+        FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)
+    ]
     with pytest.raises(FinalisationError, match="pending suggestion"):
         finalise_encounter(_encounter(), [_suggestion("queried")], [], codes)
 
 
 def test_t07_missing_poa_blocks_inpatient():
-    codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa=None, is_principal=True)]
+    codes = [
+        FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa=None, is_principal=True)
+    ]
     with pytest.raises(FinalisationError, match="POA indicator"):
         finalise_encounter(_encounter("inpatient"), [_suggestion()], [], codes)
 
@@ -76,7 +91,9 @@ def test_t08_duplicate_principal_diagnosis_blocked():
 
 def test_principal_diagnosis_sequenced_first():
     codes = [
-        FinalCode("ENC-001", "5A1945Z", "ICD-10-PCS", seq=1, poa=None, is_principal=False),
+        FinalCode(
+            "ENC-001", "5A1945Z", "ICD-10-PCS", seq=1, poa=None, is_principal=False
+        ),
         FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=2, poa="Y", is_principal=True),
     ]
     with pytest.raises(FinalisationError, match="sequenced first at seq 1"):
@@ -85,12 +102,21 @@ def test_principal_diagnosis_sequenced_first():
 
 def test_outpatient_allows_missing_poa():
     enc = _encounter(patient_type="outpatient")
-    codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa=None, is_principal=True)]
-    assert finalise_encounter(enc, [_suggestion("accepted")], [_query("closed")], codes).status == "final"
+    codes = [
+        FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa=None, is_principal=True)
+    ]
+    assert (
+        finalise_encounter(
+            enc, [_suggestion("accepted")], [_query("closed")], codes
+        ).status
+        == "final"
+    )
 
 
 def test_invalid_code_for_dos_blocks_finalisation():
-    codes = [FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)]
+    codes = [
+        FinalCode("ENC-001", "I50.23", "ICD-10-CM", seq=1, poa="Y", is_principal=True)
+    ]
     with pytest.raises(FinalisationError, match="not valid for date of service"):
         finalise_encounter(
             _encounter(),

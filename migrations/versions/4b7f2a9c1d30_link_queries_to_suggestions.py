@@ -5,9 +5,9 @@ Revises: 23f4c9d71a62
 Create Date: 2026-12-16
 
 """
+
 from alembic import op
 import sqlalchemy as sa
-
 
 revision = "4b7f2a9c1d30"
 down_revision = "23f4c9d71a62"
@@ -20,7 +20,10 @@ def upgrade():
         batch_op.add_column(sa.Column("sugg_id", sa.String(length=36), nullable=True))
         batch_op.create_unique_constraint("uq_query_sugg_id", ["sugg_id"])
         batch_op.create_foreign_key(
-            "fk_query_sugg_id_suggestion", "suggestion", ["sugg_id"], ["sugg_id"],
+            "fk_query_sugg_id_suggestion",
+            "suggestion",
+            ["sugg_id"],
+            ["sugg_id"],
             ondelete="SET NULL",
         )
 

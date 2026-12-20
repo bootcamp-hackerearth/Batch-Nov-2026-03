@@ -23,7 +23,16 @@ def test_domain_model_exports_all_eight_entities() -> None:
     """Verify all 8 TDD Section 13 domain classes are importable from coding.models."""
     assert all(
         cls is not None
-        for cls in (CodeSet, Code, Encounter, Note, Suggestion, Query, FinalCode, DRGResult)
+        for cls in (
+            CodeSet,
+            Code,
+            Encounter,
+            Note,
+            Suggestion,
+            Query,
+            FinalCode,
+            DRGResult,
+        )
     )
 
 

@@ -6,6 +6,7 @@ VALID_POA = {"Y", "N", "U", "W"}
 
 class FinalisationError(ValueError):
     """Raised when an encounter fails a mandatory pre-finalisation rule."""
+
     pass
 
 
@@ -13,8 +14,8 @@ class FinalisationError(ValueError):
 class FinalCode:
     encounter_id: str
     code: str
-    code_type: str             # "ICD-10-CM" or "ICD-10-PCS"
-    seq: int                   # 1 = Principal Diagnosis, 2+ = Secondary
+    code_type: str  # "ICD-10-CM" or "ICD-10-PCS"
+    seq: int  # 1 = Principal Diagnosis, 2+ = Secondary
     poa: Optional[str] = None  # "Y", "N", "U", "W"
     is_principal: bool = False
 
@@ -45,9 +46,7 @@ def validate_finalisation(
     ]
 
     if len(encounter_codes) == 0:
-        raise FinalisationError(
-            f"Encounter '{enc_id}' has no final codes assigned."
-        )
+        raise FinalisationError(f"Encounter '{enc_id}' has no final codes assigned.")
 
     # 2. Block finalisation if any clinician query for this encounter is still unresolved (R-04 / T-02)
     # Member 3's Query uses `enc_id` and `status` ("open", "answered", "escalated", "closed")

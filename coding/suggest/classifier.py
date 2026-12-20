@@ -3,13 +3,21 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-
 # Common words that are less useful for medical code matching
 # ("with" and "without" are kept because they change clinical meaning)
 GENERIC_WORDS = {
-    "the", "a", "an", "of",
-    "and", "or", "in", "on", "to", "due",
-    "unspecified", "other",
+    "the",
+    "a",
+    "an",
+    "of",
+    "and",
+    "or",
+    "in",
+    "on",
+    "to",
+    "due",
+    "unspecified",
+    "other",
 }
 
 
@@ -25,11 +33,7 @@ def normalize_text(text: str) -> str:
 
 def get_important_tokens(text: str) -> set[str]:
     """Remove generic words from the tokenized text."""
-    return {
-        token
-        for token in tokenize(text)
-        if token not in GENERIC_WORDS
-    }
+    return {token for token in tokenize(text) if token not in GENERIC_WORDS}
 
 
 @dataclass
@@ -53,7 +57,10 @@ class CodeSuggestionClassifier:
             self.weights.token_coverage,
         )
         if any(
-            isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w < 0
+            isinstance(w, bool)
+            or not isinstance(w, (int, float))
+            or not math.isfinite(w)
+            or w < 0
             for w in values
         ):
             raise ValueError("Classifier weights must be finite non-negative numbers.")
@@ -85,7 +92,9 @@ class CodeSuggestionClassifier:
 
         # Feature 1: Keyword matching
         if description_tokens:
-            keyword_score = len(description_tokens & matched_tokens) / len(description_tokens)
+            keyword_score = len(description_tokens & matched_tokens) / len(
+                description_tokens
+            )
         else:
             keyword_score = 0.0
 
@@ -105,7 +114,9 @@ class CodeSuggestionClassifier:
 
         # Feature 3: Evidence token coverage
         if description_tokens:
-            token_coverage_score = len(description_tokens & evidence_tokens) / len(description_tokens)
+            token_coverage_score = len(description_tokens & evidence_tokens) / len(
+                description_tokens
+            )
         else:
             token_coverage_score = 0.0
 

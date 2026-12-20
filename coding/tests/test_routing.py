@@ -3,14 +3,17 @@ from coding.routing.confidence import check_confidence, route_suggestion
 from coding.routing.exceptions import InvalidConfidenceError
 
 
-@pytest.mark.parametrize("confidence, expected", [
-    (0.95, "pending"),
-    (0.65, "queried"),
-    (0.80, "pending"),
-    (0.79, "queried"),
-    (0.0, "queried"),
-    (1.0, "pending")
-])
+@pytest.mark.parametrize(
+    "confidence, expected",
+    [
+        (0.95, "pending"),
+        (0.65, "queried"),
+        (0.80, "pending"),
+        (0.79, "queried"),
+        (0.0, "queried"),
+        (1.0, "pending"),
+    ],
+)
 def test_confidence(confidence, expected):
     assert check_confidence(confidence) == expected
 

@@ -165,7 +165,9 @@ def format_msdrg_table5_text(raw_text: str, is_csv: bool = False) -> str:
         type_idx = col_map.get("type", 4)
         title_idx = next((i for k, i in col_map.items() if "title" in k), 5)
         w_before_idx = next((i for k, i in col_map.items() if "before cap" in k), 6)
-        w_cap_idx = next((i for k, i in col_map.items() if "10% cap" in k), w_before_idx)
+        w_cap_idx = next(
+            (i for k, i in col_map.items() if "10% cap" in k), w_before_idx
+        )
         glos_idx = next((i for k, i in col_map.items() if "geometric" in k), 8)
         alos_idx = next((i for k, i in col_map.items() if "arithmetic" in k), 9)
 
@@ -200,7 +202,20 @@ def format_msdrg_table5_text(raw_text: str, is_csv: bool = False) -> str:
         title = cells[3].strip() if len(cells) > 3 else ""
         weight = cells[4].strip() if len(cells) > 4 else "."
         out_lines.append(
-            "\t".join([code.zfill(3), "No", "No", mdc, drg_type, title, weight, weight, ".", "."])
+            "\t".join(
+                [
+                    code.zfill(3),
+                    "No",
+                    "No",
+                    mdc,
+                    drg_type,
+                    title,
+                    weight,
+                    weight,
+                    ".",
+                    ".",
+                ]
+            )
         )
     return "\n".join(out_lines) + "\n"
 
@@ -287,12 +302,16 @@ def main() -> None:
         choices=["oct", "apr"],
         help="Fiscal period (oct or apr).",
     )
-    parser.add_argument("--url", default=None, help="Optional override archive/file URL.")
+    parser.add_argument(
+        "--url", default=None, help="Optional override archive/file URL."
+    )
     parser.add_argument("--data-dir", default="data", help="Root data directory.")
     parser.add_argument("--timeout", default=30.0, type=float, help="HTTP timeout (s).")
     args = parser.parse_args()
 
-    systems = ["icd10cm", "icd10pcs", "ms-drg"] if args.system == "all" else [args.system]
+    systems = (
+        ["icd10cm", "icd10pcs", "ms-drg"] if args.system == "all" else [args.system]
+    )
     for sys_name in systems:
         dest, count = download_and_prepare_code_set(
             system=sys_name,

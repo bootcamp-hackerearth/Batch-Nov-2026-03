@@ -14,27 +14,17 @@ from coding.grouping.rules import lookup_drg
         ("G911", "00160J6", date(2025, 8, 21), "033"),
     ],
 )
-def test_drg_mappings(
-    diagnosis, procedure, discharge_date, expected_drg
-):
-    assert lookup_drg(
-        diagnosis, procedure, discharge_date
-    ) == expected_drg
+def test_drg_mappings(diagnosis, procedure, discharge_date, expected_drg):
+    assert lookup_drg(diagnosis, procedure, discharge_date) == expected_drg
 
 
 def test_code_normalization():
-    assert lookup_drg(
-        " i21.02 ", "027034z", date(2025, 5, 15)
-    ) == "322"
+    assert lookup_drg(" i21.02 ", "027034z", date(2025, 5, 15)) == "322"
 
 
 def test_unsupported_code_combination():
-    with pytest.raises(
-        ValueError, match="mz-drg rejected"
-    ):
-        lookup_drg(
-            "ZZZ99", "027034Z", date(2025, 5, 15)
-        )
+    with pytest.raises(ValueError, match="mz-drg rejected"):
+        lookup_drg("ZZZ99", "027034Z", date(2025, 5, 15))
 
 
 @pytest.mark.parametrize(
@@ -45,9 +35,7 @@ def test_unsupported_code_combination():
     ],
 )
 def test_unsupported_discharge_date(discharge_date):
-    with pytest.raises(
-        ValueError, match="no supported DRG version"
-    ):
+    with pytest.raises(ValueError, match="no supported DRG version"):
         lookup_drg("I2102", "027034Z", discharge_date)
 
 
@@ -59,9 +47,9 @@ def test_unsupported_discharge_date(discharge_date):
     ],
 )
 def test_valid_reference_period_boundaries(discharge_date):
-    assert lookup_drg(
-        "I2102", "027034Z", discharge_date
-    ) == "322"
+    assert lookup_drg("I2102", "027034Z", discharge_date) == "322"
+
+
 from coding.grouping.drg import (
     group_encounter,
     DRGGroupingError,
@@ -77,9 +65,7 @@ from coding.grouping.drg import (
         ("G911", "00160J6", "033"),
     ],
 )
-def test_integrated_drg_grouping(
-    diagnosis, procedure, expected_drg
-):
+def test_integrated_drg_grouping(diagnosis, procedure, expected_drg):
     result = group_encounter(
         "ENC001",
         "final",
@@ -97,10 +83,16 @@ def test_integrated_drg_grouping(
 
 def test_integrated_grouper_accepts_other_valid_code_combinations():
     result = group_encounter(
-        "ENC002", "final", date(2025, 5, 15), patient_type="inpatient",
-        diagnosis_code="J189", procedure_code="027034Z",
+        "ENC002",
+        "final",
+        date(2025, 5, 15),
+        patient_type="inpatient",
+        diagnosis_code="J189",
+        procedure_code="027034Z",
     )
     assert result.drg_code
+
+
 from types import SimpleNamespace
 from coding.grouping.drg import (
     extract_grouping_codes,
@@ -111,33 +103,21 @@ from coding.grouping.drg import (
 def make_final_codes():
     return [
         SimpleNamespace(
-            encounter_id="ENC001",
-            code="I2102",
-            code_type="ICD-10-CM",
-            seq=1
+            encounter_id="ENC001", code="I2102", code_type="ICD-10-CM", seq=1
         ),
         SimpleNamespace(
-            encounter_id="ENC001",
-            code="027034Z",
-            code_type="ICD-10-PCS",
-            seq=2
+            encounter_id="ENC001", code="027034Z", code_type="ICD-10-PCS", seq=2
         ),
     ]
 
 
 def test_extract_grouping_codes():
-    assert extract_grouping_codes(
-        "ENC001", make_final_codes()
-    ) == ("I2102", "027034Z")
+    assert extract_grouping_codes("ENC001", make_final_codes()) == ("I2102", "027034Z")
 
 
 def test_group_final_codes():
     result = group_final_codes(
-        "ENC001",
-        "final",
-        date(2025, 5, 15),
-        "inpatient",
-        make_final_codes()
+        "ENC001", "final", date(2025, 5, 15), "inpatient", make_final_codes()
     )
 
     assert result.drg_code == "322"
@@ -162,10 +142,7 @@ def test_multiple_procedures():
     codes = make_final_codes()
     codes.append(
         SimpleNamespace(
-            encounter_id="ENC001",
-            code="0DTJ4ZZ",
-            code_type="ICD-10-PCS",
-            seq=3
+            encounter_id="ENC001", code="0DTJ4ZZ", code_type="ICD-10-PCS", seq=3
         )
     )
 
@@ -175,17 +152,24 @@ def test_multiple_procedures():
 
 def test_different_encounter():
     with pytest.raises(DRGGroupingError):
-        extract_grouping_codes(
-            "ENC002", make_final_codes()
-        )
+        extract_grouping_codes("ENC002", make_final_codes())
+
 
 def test_t05_20_known_drg_cases():
     import csv
     from pathlib import Path
     from datetime import date
     from coding.grouping.rules import lookup_drg
+
     with Path("data/drg_cases.csv").open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 20
     for row in rows:
-        assert lookup_drg(row["principal_dx"], row["procedure"], date.fromisoformat(row["discharge_date"])) == row["expected_drg"]
+        assert (
+            lookup_drg(
+                row["principal_dx"],
+                row["procedure"],
+                date.fromisoformat(row["discharge_date"]),
+            )
+            == row["expected_drg"]
+        )
