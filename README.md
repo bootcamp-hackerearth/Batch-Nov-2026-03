@@ -251,3 +251,21 @@ python main.py --encounter Patient/PAT-2025-1001
 | `--interactive` | Answer clinician questions interactively |
 | `--audit-pct` | Set audit percentage, default 10 |
 | `--seed` | Set the sampling seed, default 42 |
+
+
+Run the reference data loader after applying database migrations.
+
+```powershell
+python -m coding.reference.seed_reference
+```
+
+The loader imports ICD-10-CM and ICD-10-PCS reference data into MySQL
+in batches of 5,000 records. Existing code sets with matching record
+counts are skipped. Incomplete sets trigger an error and transaction
+rollback.
+
+Expected completion message:
+
+```text
+Reference data loaded successfully
+```
