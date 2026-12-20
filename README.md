@@ -218,7 +218,7 @@ python -m flask --app app:create_app routes
 
 The first command runs the suite. The next three rerun focused subsets. The finalisation API tests use an isolated in-memory SQLite database. The Postman collection exercises the running Flask service.
 
-**DRG coverage.** The four procedure examples and their 20 regression encounters remain specific to FY2025-APR. A separate [T-05 case set](DRG_CASES.md) covers 20 distinct single-diagnosis respiratory examples across FY2025-APR and FY2026-OCT. Expected results come from the CMS manuals. Independent grouper validation is pending. Grouping rules and audit weights are separate. FY2026-OCT audit weights require a matching Table 5 file.
+**DRG coverage.** The four procedure examples and their 20 regression encounters remain specific to FY2025-APR. A separate [T-05 case set](DRG_CASES.md) covers 20 distinct single-diagnosis respiratory examples across FY2025-APR and FY2026-OCT. Expected results come from the CMS manuals. Independent grouper validation is pending. Grouping rules and audit weights are separate. The audit uses FY2025-APR weights for April through September 2025 and FY2026-OCT weights for October 2025 through March 2026. See [Table 5 sources](DRG_CASES.md).
 
 ## SQL reports
 

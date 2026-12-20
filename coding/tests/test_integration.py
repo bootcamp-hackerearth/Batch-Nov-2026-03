@@ -63,12 +63,12 @@ def test_end_to_end_pipeline_success(capsys):
     assert "-> query status=closed" in output
     assert "Overdue query escalated=True, status=escalated" in output
     assert (
-        "b7e49d20-8c31-4a6f-9e2b-203948576102: initial_weight=1.1447 -> "
-        "final_weight=1.1447 | eligible=False"
+        "b7e49d20-8c31-4a6f-9e2b-203948576102: initial_weight=1.1238 -> "
+        "final_weight=1.1238 | eligible=False"
     ) in output
     assert (
-        "c9d12a54-3f78-4c92-b5a1-304958671203: initial_weight=1.1447 -> "
-        "final_weight=1.9289 | eligible=True"
+        "c9d12a54-3f78-4c92-b5a1-304958671203: initial_weight=1.1238 -> "
+        "final_weight=1.8855 | eligible=True"
     ) in output
     assert "Inpatient cohort eligible for upcoding audit: 1/2" in output
 

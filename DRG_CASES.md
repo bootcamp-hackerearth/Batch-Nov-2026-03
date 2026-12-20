@@ -2,7 +2,7 @@
 
 The 20 synthetic adult inpatient encounters in data/drg_cases.csv have one principal diagnosis, no secondary diagnoses, no procedures and no special grouping conditions. They exercise the final-code grouping function. Each row records the CMS manual page used for its expected result. No external grouper or instructor-supplied answer file was used.
 
-The two releases have the same mappings for these selected diagnoses. Ten encounters fall on each side of the October 2025 fiscal boundary. A separate test uses J18.9 on both dates to verify the version switch. A missing procedure still fails for diagnoses outside this subset. The four older procedure examples remain limited to FY2025-APR. The weight loader for monthly audits still needs a separate Table 5 file for FY2026-OCT.
+The two releases have the same mappings for these selected diagnoses. Ten encounters fall on each side of the October 2025 fiscal boundary. A separate test uses J18.9 on both dates to verify the version switch. A missing procedure still fails for diagnoses outside this subset. The four older procedure examples remain limited to FY2025-APR. The audit uses the discharge date to select the FY2025 correction notice in `data/ms-drg/fy2025_apr/` or the FY2026 final rule in `data/ms-drg/fy2026_oct/`.
 
 ## CMS MS-DRG Definitions Manual, MDC 04
 

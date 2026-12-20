@@ -268,17 +268,40 @@ def test_reference_drg_weight_lookup():
 
     lookup = build_drg_weight_lookup(load_drg())
 
-    assert lookup("399", date(2025, 5, 15)) == 1.1447
-    assert lookup("322", date(2025, 5, 15)) == 1.763
+    assert lookup("399", date(2025, 5, 15)) == 1.1238
+    assert lookup("322", date(2025, 5, 15)) == 1.8092
 
 
-def test_reference_drg_weight_lookup_invalid_date():
+@pytest.mark.parametrize(
+    "day, expected_322, expected_399, expected_470",
+    [
+        (date(2025, 3, 31), None, None, None),
+        (date(2025, 4, 1), 1.8092, 1.1238, 1.8855),
+        (date(2025, 9, 30), 1.8092, 1.1238, 1.8855),
+        (date(2025, 10, 1), 1.7630, 1.1447, 1.9289),
+        (date(2026, 3, 31), 1.7630, 1.1447, 1.9289),
+        (date(2026, 4, 1), None, None, None),
+    ],
+)
+def test_table5_weight_boundaries(day, expected_322, expected_399, expected_470):
+    from coding.audit.sample import build_drg_weight_lookup
+    from coding.reference.drg_loader import load_drg
+
+    sets = load_drg(periods={"fy2025_apr", "fy2026_oct"})
+    lookup = build_drg_weight_lookup(sets)
+    assert lookup("322", day) == expected_322
+    assert lookup("399", day) == expected_399
+    assert lookup("470", day) == expected_470
+
+
+def test_reference_drg_weight_lookup_missing_release():
     from datetime import date
     from coding.reference.drg_loader import load_drg
     from coding.audit.sample import build_drg_weight_lookup
 
-    lookup = build_drg_weight_lookup(load_drg())
-
+    # Deliberately omit FY2026 to verify there is no fallback to FY2025.
+    lookup = build_drg_weight_lookup(load_drg(periods={"fy2025_apr"}))
+    assert lookup("322", date(2025, 9, 30)) == 1.8092
     assert lookup("322", date(2025, 10, 15)) is None
 
 
@@ -337,8 +360,8 @@ def test_group_and_check_audit(
     )
 
     weights = {
-        "399": 1.1447,
-        "322": 1.763
+        "399": 1.1238,
+        "322": 1.8092
     }
 
     assert result["enc_id"] == "ENC001"
