@@ -109,7 +109,15 @@ For automatic escalation, activate the same environment in a second terminal and
 python -m flask --app app:create_app watch-queries
 ```
 
-Leave the watcher running while testing escalation. It checks for overdue open queries. The configured deadline is 48 hours. The watcher logs the need for physician-advisor notification. External message delivery remains unverified. Stop each process with Ctrl+C.
+Leave the watcher running while testing escalation. It checks for overdue open queries. The configured deadline is 48 hours. The watcher checks every 60 seconds. For the local demo, start the advisor inbox in another activated terminal.
+
+```powershell
+python -m flask --app app:create_app advisor-alerts
+```
+
+The advisor terminal polls the database every five seconds. It lists active escalations at startup, prints a new alert once per query during the session and reports when it clears. Use `advisor-alerts --once` for a snapshot. The inbox displays query IDs and UTC deadlines without clinical text. Stop each process with Ctrl+C.
+
+This is a shared local terminal for a trusted demo. It requires direct access to the project database. It does not authenticate individual advisors, send email or record delivery receipts. The inbox reflects current status only. A query closed between polls will no longer appear.
 
 The local browser client origins are `http://localhost:5001` and `http://127.0.0.1:5001`.
 

@@ -175,9 +175,6 @@ def process_overdue_queries():
 
         db.session.commit()
 
-        for query_id in escalated_ids:
-            print(f"Physician advisor notification required: {query_id}")
-
         return escalated_ids
 
     except Exception:

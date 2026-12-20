@@ -64,6 +64,56 @@ def test_escalation(test_app, status, hours, expected):
         assert result == []
 
 
+def test_advisor_alert_lifecycle(test_app):
+    client = test_app.test_client()
+    runner = test_app.test_cli_runner()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    created = now - timedelta(hours=49)
+    db.session.add(Query(
+        query_id="Q-DEMO", enc_id="ENC001", question="Private demo question",
+        options=["Yes", "No"], status="open", created_at=created,
+        due_at=created + timedelta(hours=48)
+    ))
+    db.session.commit()
+
+    def inbox():
+        result = runner.invoke(args=["advisor-alerts", "--once"])
+        assert result.exit_code == 0, result.exception
+        return result.output
+
+    assert "Active alerts: 0" in inbox()
+    response = client.post("/api/v1/queries/escalate")
+    assert response.status_code == 200
+    assert response.get_json()["query_ids"] == ["Q-DEMO"]
+    assert process_overdue_queries() == []
+    for _ in range(2):
+        output = inbox()
+        assert output.count("ADVISOR ALERT | Query Q-DEMO") == 1
+        assert "Private demo question" not in output
+
+    url = "/api/v1/queries/Q-DEMO/close"
+    denied = client.post(url, json={"reviewer_id": "C1", "reviewer_role": "coder"})
+    assert denied.status_code == 422
+    assert "Active alerts: 1" in inbox()
+    closed = client.post(url, json={
+        "reviewer_id": "A1", "reviewer_role": "physician_advisor"
+    })
+    assert closed.status_code == 200, closed.get_data(as_text=True)
+    assert "Active alerts: 0" in inbox()
+
+
+def test_advisor_no_duplicate_polls(capsys):
+    from coding.api.advisor import show_alerts
+
+    rows = [("Q1", "2026-01-01T00:00:00Z")]
+    previous = show_alerts(rows, set())
+    previous = show_alerts(rows, previous)
+    assert show_alerts([], previous) == set()
+    output = capsys.readouterr().out
+    assert output.count("ADVISOR ALERT") == 1
+    assert output.count("Cleared | Query Q1") == 1
+
+
 def test_no_duplicate_escalation(test_app):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
 
