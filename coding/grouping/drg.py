@@ -1,5 +1,5 @@
 import logging
-from coding.grouping.rules import lookup_drg
+from coding.grouping.rules import lookup_drg, release_for
 from typing import Callable, Optional
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -86,12 +86,12 @@ def group_encounter(
 
     elif diagnosis_code and procedure_code:
         try:
+            drg_version = release_for(discharge_date)
             drg_code = lookup_drg(
                 diagnosis_code,
                 procedure_code,
                 discharge_date
             )
-            drg_version = "FY2025-APR"
 
         except ValueError as exc:
             logger.warning("DRG grouping rule lookup failed.")
