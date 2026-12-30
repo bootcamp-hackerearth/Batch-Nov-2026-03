@@ -1,5 +1,12 @@
 """Local advisor terminal for the Sprint 2 demo. No external messaging."""
 import time
+from datetime import datetime, timezone, timedelta
+
+
+def india_time(value):
+    if value is None:
+        return "unknown"
+    return (value + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d %H:%M:%S IST")
 
 import click
 
@@ -9,10 +16,16 @@ from extensions import db
 
 def active_alerts():
     try:
-        rows = (db.session.query(Query.query_id, Query.due_at)
+        rows = (db.session.query(Query.query_id, Query.created_at, Query.due_at, Query.escalated_at)
                 .filter(Query.status == "escalated")
                 .order_by(Query.due_at, Query.query_id).all())
-        return [(qid, due.isoformat() + "Z") for qid, due in rows]
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        return [
+            (qid, f"{india_time(due)} | Created {india_time(created)} | "
+             f"Escalated {india_time(escalated)} | "
+             f"Overdue {max(0, int((now - due).total_seconds() // 60))} min")
+            for qid, created, due, escalated in rows
+        ]
     finally:
         # End the read transaction before polling again under MySQL repeatable read.
         db.session.remove()
@@ -22,7 +35,8 @@ def show_alerts(rows, previous):
     current = {qid for qid, _ in rows}
     for qid, due in rows:
         if qid not in previous:
-            click.echo(f"ADVISOR ALERT | Query {qid} | Due {due} | Review required")
+            shown = india_time(datetime.now(timezone.utc).replace(tzinfo=None))
+            click.echo(f"ADVISOR ALERT | Query {qid} | Due {due} | Displayed {shown} | Review required")
     for qid in sorted(previous - current):
         click.echo(f"Cleared | Query {qid}")
     return current

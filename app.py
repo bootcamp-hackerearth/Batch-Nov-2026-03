@@ -1,4 +1,5 @@
 from coding.api.advisor import advisor_alerts
+from coding.api.dashboard import dashboard_bp
 from coding.api.audit import audit_bp
 from coding.api.grouping import grouping_bp
 from coding.api.finalisation import finalisation_bp
@@ -41,6 +42,7 @@ def create_app():
     app.register_blueprint(finalisation_bp)
     app.register_blueprint(grouping_bp)
     app.register_blueprint(audit_bp)
+    app.register_blueprint(dashboard_bp)
     app.cli.command("advisor-alerts")(advisor_alerts)
     app.cli.command("watch-queries")(watch_queries)
 

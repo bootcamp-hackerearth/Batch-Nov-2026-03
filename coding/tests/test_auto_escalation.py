@@ -131,3 +131,30 @@ def test_no_duplicate_escalation(test_app):
 
     assert len(process_overdue_queries()) == 1
     assert process_overdue_queries() == []
+
+def test_timestamp_and_inbox(test_app):
+    client = test_app.test_client()
+    before = datetime.now(timezone.utc).replace(tzinfo=None)
+    q = Query(query_id="LATE", enc_id="ENC001", question="Clarify?",
+              options=["A", "B"], created_at=before - timedelta(hours=49),
+              due_at=before - timedelta(hours=1))
+    db.session.add(q)
+    db.session.commit()
+    assert client.get("/api/v1/queries").json[0]["escalated_at"] is None
+    assert process_overdue_queries() == ["LATE"]
+    stamp = db.session.get(Query, "LATE").escalated_at
+    assert before <= stamp <= datetime.now(timezone.utc).replace(tzinfo=None)
+    assert process_overdue_queries() == []
+    data = client.get("/api/v1/queries").json[0]
+    assert data["escalated_at"] == stamp.isoformat() + "Z"
+    assert "question" not in data
+    result = test_app.test_cli_runner().invoke(args=["advisor-alerts", "--once"])
+    assert "Overdue 60 min" in result.output and "Displayed" in result.output
+    assert "Escalated " in result.output and "IST" in result.output
+
+
+def test_dashboard_read_models(test_app):
+    c = test_app.test_client()
+    assert c.get("/api/v1/encounters").json["encounters"][0]["enc_id"] == "ENC001"
+    assert c.get("/api/v1/encounters/ENC001/review").json["suggestions"] == []
+    assert c.get("/api/v1/encounters/missing/review").status_code == 404

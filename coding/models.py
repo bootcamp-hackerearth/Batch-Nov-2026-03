@@ -120,6 +120,7 @@ class Query(db.Model):
         default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         nullable=False
     )
+    escalated_at = db.Column(db.DateTime, nullable=True)
     due_at = db.Column(db.DateTime, nullable=False)
 
 

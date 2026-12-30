@@ -171,6 +171,7 @@ def process_overdue_queries():
 
         for query in overdue_queries:
             query.status = "escalated"
+            query.escalated_at = datetime.now(timezone.utc).replace(tzinfo=None)
             escalated_ids.append(query.query_id)
 
         db.session.commit()
@@ -203,7 +204,7 @@ def watch_queries():
     while True:
         try:
             escalated_ids = process_overdue_queries()
-            click.echo(f"Escalated queries: {len(escalated_ids)}")
+            click.echo(f"Checked {datetime.now(timezone.utc).isoformat(timespec='seconds')} | Escalated queries: {len(escalated_ids)}")
 
         except Exception:
             click.echo("Unable to process overdue queries")

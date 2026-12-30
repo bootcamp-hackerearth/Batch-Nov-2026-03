@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Medical Coding System</title>
+    <link rel="stylesheet" href="vendor/bootstrap.min.css" />
+    <link rel="stylesheet" href="style.css?v=31" />
+    <script defer src="vendor/bootstrap.bundle.min.js"></script>
+    <script defer src="app.js?v=31"></script>
+  </head>
+  <body>
+    <a href="#main" class="visually-hidden-focusable">Skip to workspace</a>
+    <header>
+      <nav aria-label="Workspace">
+        <strong
+          ><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+            <rect width="32" height="32" fill="#72e3c8" rx="9" />
+            <path
+              d="M6 16h6l3-8 4 16 3-8h4"
+              stroke="#11374a"
+              stroke-width="2.6"
+              fill="none"
+            />
+          </svg>
+          Medical Coding System</strong
+        >
+        <div id="links">
+          <a href="#Worklist">Worklist</a><a href="#Encounters">Encounters</a
+          ><a href="#Queries">Queries</a><a href="#Audit">Audit</a>
+        </div>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="bar">
+        <div>
+          <h1 id="title">Worklist</h1>
+        </div>
+        <div>
+          <button class="btn btn-outline-secondary" id="refresh">
+            Refresh
+          </button>
+          <button id="create" class="btn btn-primary">+ New encounter</button>
+        </div>
+      </div>
+      <div id="notice" role="status"></div>
+      <section id="stats" aria-label="Overview"></section>
+      <section class="card" id="panel">
+        <div id="filters" class="bar">
+          <input
+            class="form-control"
+            type="search"
+            id="search"
+            placeholder="Search patient or encounter ID"
+            aria-label="Search patient or encounter ID"
+          />
+          <select
+            id="filter"
+            class="form-select"
+            aria-label="Filter by status"
+          ></select>
+        </div>
+        <div id="list"></div>
+      </section>
+      <section aria-label="Database totals" class="mt-4" id="totals" hidden>
+        <h2>Database totals</h2>
+        <div class="row g-2" id="counts"></div>
+      </section>
+    </main>
+    <footer class="text-center small mb-4">Medical Coding System · ICD-10-CM / ICD-10-PCS / MS-DRG</footer>
+    <div class="modal fade" tabindex="-1" id="dialog" aria-labelledby="heading">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 id="heading" class="modal-title"></h2>
+            <button
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <div id="success" role="status"></div>
+            <div id="error" role="alert"></div>
+            <div id="body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
